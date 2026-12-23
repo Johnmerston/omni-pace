@@ -523,7 +523,7 @@ svg {
   min-height: 0;
 }
 
-/* --- map placeholder ------------------------------------------------------ */
+/* --- map card + live vector map ------------------------------------------- */
 
 .map-card {
   position: relative;
@@ -541,14 +541,14 @@ svg {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 3;
   pointer-events: none;
   background: linear-gradient(
     180deg,
-    rgba(4, 10, 12, 0.48) 0%,
-    transparent 24%,
-    transparent 62%,
-    rgba(3, 8, 10, 0.88) 100%
+    rgba(4, 10, 12, 0.52) 0%,
+    transparent 25%,
+    transparent 60%,
+    rgba(3, 8, 10, 0.9) 100%
   );
 }
 
@@ -559,6 +559,75 @@ svg {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* Radar placeholder: shown while the map boots and if tiles can't load. */
+.map-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: none;
+  transition: opacity 0.45s ease, visibility 0s linear 0s;
+}
+
+.map-card[data-map='ready'] .map-fallback {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.45s ease, visibility 0s linear 0.45s;
+}
+
+.map-fallback-note {
+  position: absolute;
+  top: 60%;
+  left: 50%;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 179, 71, 0.3);
+  border-radius: 999px;
+  background: rgba(7, 13, 15, 0.82);
+  color: #ffd9a3;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+/* MapLibre container — sits under the gradient overlay and HUD. */
+.map-card .map-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  background: #071014;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.45s ease, visibility 0s linear 0.45s;
+}
+
+.map-card[data-map='ready'] .map-canvas {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.45s ease, visibility 0s linear 0s;
+}
+
+.map-card .maplibregl-canvas {
+  outline: none;
+}
+
+.map-card .maplibregl-map {
+  font-family: var(--font-mono);
 }
 
 .map-focus {
@@ -860,32 +929,269 @@ svg {
   box-shadow: 0 0 0 3px rgba(255, 75, 58, 0.14), 0 0 10px rgba(255, 75, 58, 0.45);
 }
 
+/* --- map overlays: hint, recenter, compass, attribution, vehicle marker ---- */
+
+.map-hint {
+  position: absolute;
+  top: 47%;
+  left: 50%;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: rgba(6, 12, 14, 0.74);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #eae6dc;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.map-hint-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--amber-hi);
+  box-shadow: 0 0 0 3px rgba(255, 179, 71, 0.14), 0 0 10px rgba(255, 179, 71, 0.45);
+  animation: dot-pulse 2s ease-in-out infinite;
+}
+
+.map-recenter {
+  position: absolute;
+  top: 46px;
+  right: 10px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid rgba(214, 255, 92, 0.34);
+  border-radius: 999px;
+  background: rgba(6, 12, 14, 0.86);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  color: var(--lime);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.11em;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+}
+
+.map-recenter svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.map-recenter circle:nth-of-type(2) {
+  fill: currentColor;
+  stroke: none;
+}
+
+.map-recenter:hover {
+  border-color: rgba(214, 255, 92, 0.56);
+  background: rgba(13, 22, 17, 0.94);
+}
+
+.map-recenter:active {
+  transform: scale(0.95);
+}
+
+.map-north {
+  position: absolute;
+  top: 46px;
+  left: 10px;
+  z-index: 5;
+  width: 30px;
+  height: 30px;
+  pointer-events: none;
+}
+
+.map-card:not([data-map='ready']) .map-north {
+  display: none;
+}
+
+.north-dial {
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+}
+
+.north-dial svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.north-dial svg > circle:first-child {
+  fill: rgba(6, 12, 14, 0.74);
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 1;
+}
+
+.north-tip {
+  fill: var(--lime);
+}
+
+.north-tail {
+  fill: rgba(244, 240, 231, 0.32);
+}
+
+.north-pin {
+  fill: #071014;
+}
+
+/* Vehicle puck rendered by MapLibre's Marker. */
+.vehicle-marker {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.vehicle-marker-ring {
+  position: absolute;
+  inset: -11px;
+  border: 1px solid rgba(214, 255, 92, 0.38);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(214, 255, 92, 0.14) 0%, transparent 68%);
+  animation: marker-pulse 2.6s ease-out infinite;
+  pointer-events: none;
+}
+
+.vehicle-marker-body {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(214, 255, 92, 0.58);
+  border-radius: 50%;
+  background: rgba(6, 11, 13, 0.86);
+  box-shadow: 0 0 18px rgba(214, 255, 92, 0.28), 0 4px 12px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.vehicle-marker-body svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+  filter: drop-shadow(0 0 5px rgba(214, 255, 92, 0.42));
+}
+
+.vehicle-marker-body path {
+  fill: #f6f2e8;
+  stroke: rgba(7, 11, 10, 0.55);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.app[data-signal='stale'] .vehicle-marker-body {
+  border-color: rgba(255, 179, 71, 0.68);
+  box-shadow: 0 0 18px rgba(255, 179, 71, 0.26), 0 4px 12px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.app[data-signal='stale'] .vehicle-marker-ring {
+  border-color: rgba(255, 179, 71, 0.4);
+  background: radial-gradient(circle, rgba(255, 179, 71, 0.13) 0%, transparent 68%);
+}
+
+.app[data-signal='idle'] .vehicle-marker,
+.app[data-signal='lost'] .vehicle-marker,
+.app[data-signal='error'] .vehicle-marker {
+  opacity: 0.5;
+}
+
+.app[data-signal='idle'] .vehicle-marker-ring,
+.app[data-signal='lost'] .vehicle-marker-ring,
+.app[data-signal='error'] .vehicle-marker-ring {
+  animation: none;
+  opacity: 0;
+}
+
 .map-foot {
   position: absolute;
   right: 12px;
-  bottom: 10px;
+  bottom: 9px;
   left: 12px;
   z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.map-readout {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 10px;
-  pointer-events: none;
   transition: opacity 0.3s ease;
 }
 
-.app[data-signal='idle'] .map-foot,
-.app[data-signal='error'] .map-foot {
+.app[data-signal='idle'] .map-readout,
+.app[data-signal='error'] .map-readout {
   opacity: 0.55;
 }
 
-.app[data-signal='lost'] .map-foot {
+.app[data-signal='lost'] .map-readout {
   opacity: 0.62;
 }
 
-.app[data-signal='stale'] .map-foot .coord-value,
-.app[data-signal='stale'] .map-foot .heading .coord-value {
+.app[data-signal='stale'] .map-foot .coord-value {
   color: #ffd9a3;
+}
+
+.map-attribution {
+  align-self: flex-end;
+  max-width: 100%;
+  overflow: hidden;
+  color: rgba(203, 217, 217, 0.62);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: 0.035em;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.map-attribution a {
+  color: rgba(228, 237, 235, 0.82);
+  text-decoration: none;
+  pointer-events: auto;
+}
+
+.map-attribution a:hover {
+  color: var(--lime);
+  text-decoration: underline;
 }
 
 .coords {
@@ -1207,6 +1513,21 @@ svg {
 @keyframes dot-blink {
   50% {
     opacity: 0.25;
+  }
+}
+
+@keyframes marker-pulse {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.72);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(1.38);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.38);
   }
 }
 

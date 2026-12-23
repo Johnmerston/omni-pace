@@ -4,12 +4,14 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import '@fontsource/barlow-condensed/latin-800.css';
 import '@fontsource/barlow-condensed/latin-500-italic.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 
 import { DemoDrive } from './lib/demo';
 import { formatCoordinate } from './lib/geo';
 import { formatDuration, formatPace } from './lib/pace';
 import { RideTracker, type GeoFix, type Signal, type TrackerSnapshot } from './lib/tracker';
+import { LiveMap, type MapMode } from './map';
 import { initGauge } from './ui/gauge';
 
 type UiSignal = Signal | 'error';
@@ -32,6 +34,15 @@ const coordLon = must<HTMLElement>('#coordLon');
 const headingValue = must<HTMLElement>('#headingValue');
 const statusText = must<HTMLElement>('#statusText');
 const mapPin = must<HTMLElement>('#mapPin');
+
+const mapCard = must<HTMLElement>('#mapCard');
+const mapModeLabel = must<HTMLElement>('#mapModeLabel');
+const mapFallbackNote = must<HTMLElement>('#mapFallbackNote');
+const mapHint = must<HTMLElement>('#mapHint');
+const mapHintText = must<HTMLElement>('#mapHintText');
+const mapNorth = must<HTMLElement>('#mapNorth');
+const northDial = must<HTMLElement>('#northDial');
+const recenterBtn = must<HTMLButtonElement>('#recenterBtn');
 
 const statDistance = must<HTMLElement>('#statDistance');
 const statTime = must<HTMLElement>('#statTime');
@@ -73,6 +84,8 @@ let demoDrive: DemoDrive | null = null;
 let watchId: number | null = null;
 let geoBlocked = false;
 let lastGeoNoticeAt = 0;
+let mapMode: MapMode = 'loading';
+let mapFollowing = true;
 
 let wakeLock: WakeLockSentinel | null = null;
 let displaySpeed = 0;
@@ -140,6 +153,49 @@ toastDemo.addEventListener('click', () => {
   geoBlocked = false;
   startRide();
 });
+
+/* --------------------------------------------------------------------------
+   Live map + its HUD chrome
+   -------------------------------------------------------------------------- */
+
+function syncMapChrome(): void {
+  const label = mapMode === 'ready' ? 'LIVE' : mapMode === 'fallback' ? 'OFFLINE' : 'LOADING';
+  setText(mapModeLabel, label);
+  mapCard.dataset.map = mapMode;
+  mapFallbackNote.hidden = mapMode !== 'fallback';
+  mapNorth.hidden = mapMode !== 'ready';
+  recenterBtn.hidden = !(mapMode === 'ready' && !mapFollowing);
+  mapCard.dataset.follow = mapFollowing ? 'true' : 'false';
+}
+
+function updateMapHint(snapshot: TrackerSnapshot, signal: UiSignal): void {
+  const hasPosition = snapshot.lat !== null && snapshot.lon !== null;
+  let hint = '';
+  if (!hasPosition) {
+    if (signal === 'acquiring') hint = 'SEARCHING FOR GPS';
+    else if (signal === 'error') hint = 'LOCATION BLOCKED · TAP START TO RETRY';
+    else if (signal === 'idle') hint = 'TAP START TO LOCATE';
+  }
+
+  const shouldHide = !(mapMode === 'ready' && hint !== '');
+  if (mapHint.hidden !== shouldHide) mapHint.hidden = shouldHide;
+  if (hint !== '') setText(mapHintText, hint);
+}
+
+const liveMap = new LiveMap({
+  container: must<HTMLElement>('#map'),
+  northDial,
+  recenterButton: recenterBtn,
+  onModeChange: (mode) => {
+    mapMode = mode;
+    syncMapChrome();
+  },
+  onFollowChange: (following) => {
+    mapFollowing = following;
+    syncMapChrome();
+  },
+});
+syncMapChrome();
 
 /* --------------------------------------------------------------------------
    Start / stop / reset
@@ -302,6 +358,7 @@ resetBtn.addEventListener('click', () => {
   } else {
     tracker.resetTrip(Date.now());
     geoBlocked = false;
+    liveMap.reset();
   }
 });
 
@@ -449,6 +506,16 @@ function render(snapshot: TrackerSnapshot, signal: UiSignal): void {
     mapPinRotation = rotation;
     mapPin.style.transform = rotation;
   }
+
+  // Live vector map (falls back to the radar art if tiles can't load).
+  liveMap.update({
+    lat: snapshot.lat,
+    lon: snapshot.lon,
+    heading: snapshot.heading,
+    speedKmh: snapshot.speedKmh,
+    signal,
+  });
+  updateMapHint(snapshot, signal);
 
   // Trip computer.
   setText(statDistance, (snapshot.distanceM / 1000).toFixed(2));

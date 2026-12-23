@@ -34,7 +34,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff,woff2}'],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
@@ -51,5 +51,9 @@ export default defineConfig({
   preview: {
     host: true,
     port: 4173,
+  },
+  build: {
+    // MapLibre is intentionally a lazy-loaded ~1 MB chunk; keep build logs clean.
+    chunkSizeWarningLimit: 1100,
   },
 });

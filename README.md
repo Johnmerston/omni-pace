@@ -1,14 +1,16 @@
 # Omni Pace
 
-![Omni Pace dashboard in landscape, showing 67 km/h and a 54 sec/km pace](docs/screenshot.webp)
+**Live:** https://johnmerston.github.io/omni-pace/ · **Repo:** https://github.com/Johnmerston/omni-pace
+
+![Omni Pace dashboard in landscape, showing 67 km/h, a 54 sec/km pace and a live vector map](docs/screenshot.webp)
 
 A landscape-first GPS speedometer for the phone — built for a 2012 three-cylinder Omni van that doesn't have a working speedo.
 
 - **Outer ring:** speed in **km/h**, 0–120, with a sweeping amber needle and arc.
 - **Inner pace disc:** how long **one kilometre takes** at the current speed. At 60 km/h it shows `1:00 MIN / KM`; above 60 km/h it switches to plain seconds, e.g. `54 SEC / KM` at 67 km/h. Lower is faster.
-- **Right side:** a live GPS panel with a map placeholder for now (no tile engine yet), showing real coordinates, accuracy, heading and a pulsing position marker.
+- **Right side — live vector map:** real roads, labels, parks and water from OpenFreeMap rendered with MapLibre GL JS, restyled to match the cockpit. The vehicle marker follows you, the map turns heading-up above 5 km/h, and dragging it reveals a **RECENTER** button. A compass needle, live coordinates, heading, accuracy and map attribution sit over the map.
 - **Trip computer:** distance, time, average speed, max speed, reset.
-- **PWA:** installs to the iPhone Home Screen, keeps the screen awake while tracking, and caches the app shell for offline use. Everything is computed on the phone; there is no backend and no analytics.
+- **PWA:** installs to the iPhone Home Screen, keeps the screen awake while tracking, and caches the app shell for offline use. Map tiles need a network connection; offline the panel falls back to its radar view while the speedometer keeps working. There is no backend and no analytics.
 
 ## Use it
 
@@ -20,9 +22,13 @@ A landscape-first GPS speedometer for the phone — built for a 2012 three-cylin
 
 Tracking only runs while the page is open and the screen stays on. Locking the phone or switching apps pauses location updates; current iOS supports Screen Wake Lock so the display can stay awake, but background GPS would need a native app. GPS also needs a clear view of the sky — tunnels, basement car parks and dense tall buildings will make the reading stale or drop out. It is an informational gauge, not a certified speedometer. Set it up parked, mount it securely, and don't tap it while driving.
 
-### Map status
+### Live map
 
-The right-hand panel is intentionally a **preview placeholder**. The marker, coordinates, heading and accuracy are live GPS data; the road artwork is decorative and does not pan or use your location for tiles yet.
+- **Engine:** [MapLibre GL JS](https://maplibre.org/) 6 with vector tiles and style from [OpenFreeMap](https://openfreemap.org/) — free, no API key, no registration. The fetched `dark` style is recoloured in the browser to the Omni palette (teal-black blocks, slate streets, amber motorways, bright labels).
+- **Behaviour:** on the first fix the camera flies to your position at zoom 16.1. While following, the camera chases new fixes and turns heading-up once you're moving above 5 km/h. Dragging the map pauses following and shows **RECENTER**; zooming (pinch or wheel) keeps following. The compass needle shows where north is.
+- **Offline / failures:** the placeholder radar art appears while MapLibre boots, and returns with `MAP TILES UNAVAILABLE · GPS STILL LIVE` if the style or tiles can't load. Speed, pace, trip stats and coordinates keep working from GPS; tile requests just fail silently. The map tag reads `LOADING`, `LIVE` or `OFFLINE`.
+- **Privacy note:** the app has no backend, but loading the live map necessarily sends tile, style and glyph requests to `tiles.openfreemap.org` from your phone. Those requests reveal the map area being viewed (roughly your location) to that service, as any online map does. GPS coordinates themselves are never sent to an app server.
+- **Attribution:** the map panel always shows `© OpenFreeMap · © OpenMapTiles · OpenStreetMap`, linking to each project. Map data © OpenStreetMap contributors, available under the Open Database License.
 
 ### Demo mode
 
@@ -65,9 +71,10 @@ Formula: `pace (min/km) = 60 / speed (km/h)`. At standstill, or below 2.5 km/h, 
 
 - Vite 8 + TypeScript, no UI framework.
 - SVG dial with HTML/CSS readout overlays.
+- MapLibre GL JS 6, lazy-loaded, plus an OpenFreeMap style fetched and restyled at runtime. MapLibre's worker is emitted as a hashed asset so it works on GitHub Pages subpaths and in the PWA precache.
 - `vite-plugin-pwa` (Workbox `autoUpdate`) for offline app shell + manifest.
 - Barlow Condensed and JetBrains Mono (bundled locally; no font CDN).
-- Vitest unit tests for pace conversion, geo maths and the trip/speed state machine.
+- Vitest unit tests for pace conversion, geo maths, the trip/speed state machine and the map theme.
 
 ## Develop
 
@@ -93,24 +100,29 @@ http://localhost:5173/?demo=1&speed=112
 
 ## Deploy to GitHub Pages
 
+This repo is already wired for Pages at https://johnmerston.github.io/omni-pace/: every push to `main` runs tests, builds and deploys via `.github/workflows/deploy.yml`.
+
+To deploy a copy from scratch:
+
 1. Create a GitHub repository and push this project to its `main` branch.
 2. In the repository: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-3. The included workflow (`.github/workflows/deploy.yml`) runs tests and builds on every push, then publishes `dist`.
-4. Open `https://<username>.github.io/<repo>/` on the iPhone.
+3. The workflow publishes `dist`; open `https://<username>.github.io/<repo>/` on the iPhone.
 
 Vite is configured with `base: './'` and relative manifest/service-worker paths, so the same build works on a project subpath or a user site. HTTPS (provided by GitHub Pages) is required for geolocation, service workers and wake lock.
 
 ## Project layout
 
 ```text
-index.html                  markup, SVG dial scaffold, decorative map art
-src/main.ts                 GPS lifecycle, UI state, buttons, toast, demo hook
-src/style.css               cockpit layout, dial/map/trip styling, responsive rules
+index.html                  markup, SVG dial scaffold, fallback radar map art
+src/main.ts                 GPS lifecycle, UI state, buttons, toast, map chrome sync
+src/map.ts                  MapLibre boot, follow camera, marker, compass, fallback
+src/style.css               cockpit layout, dial/map/overlays, responsive rules
 src/ui/gauge.ts             dial ticks, labels, needle and arc drawing
 src/lib/pace.ts             pace/speed conversion + dial angle mapping
 src/lib/geo.ts              haversine, bearing, coordinate formatting
 src/lib/tracker.ts          speed smoothing, trip stats, staleness state machine
 src/lib/demo.ts             synthetic GPS feed for previews
-tests/                      Vitest suites
+src/lib/mapStyle.ts         OpenFreeMap -> Omni Night palette overrides
+tests/                      Vitest suites (26 tests)
 scripts/generate-icons.mjs  vector app icon + PNG sizes
 ```
