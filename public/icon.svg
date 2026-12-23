@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="28%" cy="96%" r="96%">
+      <stop offset="0" stop-color="#2a1609" />
+      <stop offset=".36" stop-color="#11151c" />
+      <stop offset="1" stop-color="#06090d" />
+    </radialGradient>
+    <radialGradient id="teal" cx="90%" cy="0%" r="62%">
+      <stop offset="0" stop-color="#1f8f88" stop-opacity=".34" />
+      <stop offset="1" stop-color="#1f8f88" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="amber" cx="0%" cy="100%" r="72%">
+      <stop offset="0" stop-color="#ff7a1f" stop-opacity=".4" />
+      <stop offset="1" stop-color="#ff7a1f" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="arc" x1="120" y1="400" x2="410" y2="130" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffb347" />
+      <stop offset=".55" stop-color="#ff7a1f" />
+      <stop offset="1" stop-color="#ff4b32" />
+    </linearGradient>
+    <radialGradient id="disc" cx="35%" cy="25%" r="88%">
+      <stop offset="0" stop-color="#253426" />
+      <stop offset=".46" stop-color="#101811" />
+      <stop offset="1" stop-color="#070b08" />
+    </radialGradient>
+    <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity=".55" />
+    </filter>
+    <filter id="glowAmber" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="0" stdDeviation="9" flood-color="#ff7a1f" flood-opacity=".6" />
+    </filter>
+    <filter id="glowLime" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow dx="0" dy="0" stdDeviation="12" flood-color="#d6ff5c" flood-opacity=".34" />
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#bg)" />
+  <rect width="512" height="512" fill="url(#teal)" />
+  <rect width="512" height="512" fill="url(#amber)" />
+
+  <g filter="url(#shadow)">
+    <circle cx="256" cy="256" r="176" fill="#070b10" fill-opacity=".55" stroke="#ffffff" stroke-opacity=".07" stroke-width="2" />
+  </g>
+
+  <path d="M 137.21 374.79 A 168 168 0 1 1 374.79 374.79" fill="none" stroke="#25303b" stroke-width="18" stroke-linecap="round" />
+  <path d="M 137.21 374.79 A 168 168 0 1 1 383.75 146.89" fill="none" stroke="url(#arc)" stroke-width="18" stroke-linecap="round" filter="url(#glowAmber)" />
+
+  <g fill="none" stroke="#f4f0e7" stroke-linecap="round"><line x1="124.48" y1="387.52" x2="111.04" y2="400.96" /><line x1="70" y1="256" x2="51" y2="256" /><line x1="124.48" y1="124.48" x2="111.04" y2="111.04" /><line x1="256" y1="70" x2="256" y2="51" /></g>
+    <g fill="none" stroke="#f4f0e7" stroke-opacity=".58" stroke-linecap="round" stroke-width="8"><line x1="76.77" y1="330.24" x2="66.6" y2="334.45" /><line x1="76.77" y1="181.76" x2="66.6" y2="177.55" /><line x1="181.76" y1="76.77" x2="177.55" y2="66.6" /><line x1="330.24" y1="76.77" x2="334.45" y2="66.6" /></g>
+    <g fill="none" stroke="#ff8a4d" stroke-linecap="round"><line x1="387.52" y1="124.48" x2="400.96" y2="111.04" /><line x1="435.23" y1="181.76" x2="445.4" y2="177.55" /><line x1="442" y1="256" x2="461" y2="256" /><line x1="435.23" y1="330.24" x2="445.4" y2="334.45" /><line x1="387.52" y1="387.52" x2="400.96" y2="400.96" /></g>
+
+  <g transform="rotate(319.5 256 256)" filter="url(#glowAmber)">
+    <path d="M 350 247.5 L 435 256 L 350 264.5 Z" fill="#f7f2e8" />
+  </g>
+
+  <g filter="url(#glowLime)">
+    <circle cx="256" cy="256" r="88" fill="url(#disc)" stroke="#d6ff5c" stroke-opacity=".72" stroke-width="4" />
+    <circle cx="256" cy="256" r="76" fill="none" stroke="#d6ff5c" stroke-opacity=".13" stroke-width="2" />
+  </g>
+
+  <!-- vector "1:00" — no font dependency -->
+  <g fill="none" stroke="#d6ff5c" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 219 243 L 207 253 L 207 276" />
+    <rect x="246" y="234" width="23" height="42" rx="11.5" />
+    <rect x="278" y="234" width="23" height="42" rx="11.5" />
+  </g>
+  <g fill="#d6ff5c">
+    <circle cx="230" cy="250" r="5.5" />
+    <circle cx="230" cy="266" r="5.5" />
+  </g>
+</svg>
