@@ -9,8 +9,13 @@ A landscape-first GPS speedometer for the phone — built for a 2012 three-cylin
 - **Outer ring:** speed in **km/h**, 0–120, with a sweeping amber needle and arc.
 - **Inner pace disc:** how long **one kilometre takes** at the current speed. At 60 km/h it shows `1:00 MIN / KM`; above 60 km/h it switches to plain seconds, e.g. `54 SEC / KM` at 67 km/h. Lower is faster.
 - **Right side — live vector map:** real roads, labels, parks and water from OpenFreeMap rendered with MapLibre GL JS, restyled to match the cockpit. The vehicle marker follows you, the map turns heading-up above 5 km/h, and dragging it reveals a **RECENTER** button. A compass needle, live coordinates, heading, accuracy and map attribution sit over the map.
+- **Three switchable themes:** the **THEME** button at the bottom-left cycles **Crystal Night Blue → Adventure Clay → Cream Retro**. The whole cockpit switches — dial, pace disc, panels, buttons, map HUD and the vector map palette itself. Your choice is saved on the device.
 - **Trip computer:** distance, time, average speed, max speed, reset.
 - **PWA:** installs to the iPhone Home Screen, keeps the screen awake while tracking, and caches the app shell for offline use. Map tiles need a network connection; offline the panel falls back to its radar view while the speedometer keeps working. There is no backend and no analytics.
+
+| Crystal Night Blue | Adventure Clay | Cream Retro |
+| --- | --- | --- |
+| ![Crystal Night Blue theme](docs/theme-crystal.webp) | ![Adventure Clay theme](docs/theme-clay.webp) | ![Cream Retro theme](docs/theme-cream.webp) |
 
 ## Use it
 
@@ -24,7 +29,7 @@ Tracking only runs while the page is open and the screen stays on. Locking the p
 
 ### Live map
 
-- **Engine:** [MapLibre GL JS](https://maplibre.org/) 6 with vector tiles and style from [OpenFreeMap](https://openfreemap.org/) — free, no API key, no registration. The fetched `dark` style is recoloured in the browser to the Omni palette (teal-black blocks, slate streets, amber motorways, bright labels).
+- **Engine:** [MapLibre GL JS](https://maplibre.org/) 6 with vector tiles and style from [OpenFreeMap](https://openfreemap.org/) — free, no API key, no registration. The fetched `dark` style is recoloured in the browser to match the active theme: icy sapphire for Crystal Night, terracotta dusk for Adventure Clay, or a vintage paper map for Cream Retro. Switching themes re-styles the live map in place without moving the camera.
 - **Behaviour:** on the first fix the camera flies to your position at zoom 16.1. While following, the camera chases new fixes and turns heading-up once you're moving above 5 km/h. Dragging the map pauses following and shows **RECENTER**; zooming (pinch or wheel) keeps following. The compass needle shows where north is.
 - **Offline / failures:** the placeholder radar art appears while MapLibre boots, and returns with `MAP TILES UNAVAILABLE · GPS STILL LIVE` if the style or tiles can't load. Speed, pace, trip stats and coordinates keep working from GPS; tile requests just fail silently. The map tag reads `LOADING`, `LIVE` or `OFFLINE`.
 - **Privacy note:** the app has no backend, but loading the live map necessarily sends tile, style and glyph requests to `tiles.openfreemap.org` from your phone. Those requests reveal the map area being viewed (roughly your location) to that service, as any online map does. GPS coordinates themselves are never sent to an app server.
@@ -36,8 +41,17 @@ Useful for previewing the instrument without GPS or permission:
 
 - Open `https://<your-site>/?demo=1` for a simulated drive loop.
 - Add `&speed=67` (any 0–120 value) to hold a constant speed for screenshots.
-- On desktop: `D` toggles the demo, `Space` starts/stops, `R` resets.
+- Add `&theme=clay` or `&theme=cream` (or `crystal`) to preview a theme directly.
+- On desktop: `D` toggles the demo, `Space` starts/stops, `R` resets, `T` cycles themes.
 - If location is blocked, the error toast also offers **TRY DEMO**. That preview is one-off: stop it and the next **START** goes back to real GPS. (The `?demo=1` URL keeps demo mode until you reload without it.)
+
+### Themes
+
+- **Crystal Night Blue** (default) — deep sapphire glass, ice-blue speed arc, icy cyan pace disc, violet hot-zone numerals and a blue night map.
+- **Adventure Clay** — terracotta dusk, sun-baked orange speed arc, turquoise pace accent, sand-coloured type and warm clay streets with orange highways.
+- **Cream Retro** — cream paper backdrop, espresso dial markings, mustard-to-red speed arc, dark espresso pace disc with teal readout and a light vintage paper map.
+
+The bottom-left **THEME** button cycles all three and stores the choice in `localStorage` under `omni-pace-theme`. The page's browser/status-bar theme colour follows along. The app icon stays the same across themes.
 
 Demo coordinates start at Bengaluru and are synthetic.
 
@@ -71,10 +85,11 @@ Formula: `pace (min/km) = 60 / speed (km/h)`. At standstill, or below 2.5 km/h, 
 
 - Vite 8 + TypeScript, no UI framework.
 - SVG dial with HTML/CSS readout overlays.
-- MapLibre GL JS 6, lazy-loaded, plus an OpenFreeMap style fetched and restyled at runtime. MapLibre's worker is emitted as a hashed asset so it works on GitHub Pages subpaths and in the PWA precache.
+- CSS custom-property theme system (`data-theme` on `<html>`) with three complete palettes; per-theme SVG gradient stops and fallback-map tinting.
+- MapLibre GL JS 6, lazy-loaded, plus an OpenFreeMap style fetched and restyled at runtime for each theme. MapLibre's worker is emitted as a hashed asset so it works on GitHub Pages subpaths and in the PWA precache.
 - `vite-plugin-pwa` (Workbox `autoUpdate`) for offline app shell + manifest.
 - Barlow Condensed and JetBrains Mono (bundled locally; no font CDN).
-- Vitest unit tests for pace conversion, geo maths, the trip/speed state machine and the map theme.
+- Vitest unit tests for pace conversion, geo maths, the trip/speed state machine and all three map palettes.
 
 ## Develop
 
@@ -114,15 +129,15 @@ Vite is configured with `base: './'` and relative manifest/service-worker paths,
 
 ```text
 index.html                  markup, SVG dial scaffold, fallback radar map art
-src/main.ts                 GPS lifecycle, UI state, buttons, toast, map chrome sync
-src/map.ts                  MapLibre boot, follow camera, marker, compass, fallback
-src/style.css               cockpit layout, dial/map/overlays, responsive rules
+src/main.ts                 GPS lifecycle, theme cycling, buttons, toast, map chrome
+src/map.ts                  MapLibre boot, live theme swap, follow camera, marker
+src/style.css               theme variables (Crystal/Clay/Cream) + cockpit layout
 src/ui/gauge.ts             dial ticks, labels, needle and arc drawing
 src/lib/pace.ts             pace/speed conversion + dial angle mapping
 src/lib/geo.ts              haversine, bearing, coordinate formatting
 src/lib/tracker.ts          speed smoothing, trip stats, staleness state machine
 src/lib/demo.ts             synthetic GPS feed for previews
-src/lib/mapStyle.ts         OpenFreeMap -> Omni Night palette overrides
-tests/                      Vitest suites (26 tests)
+src/lib/mapStyle.ts         OpenFreeMap dark style -> 3 theme palettes
+tests/                      Vitest suites (28 tests)
 scripts/generate-icons.mjs  vector app icon + PNG sizes
 ```

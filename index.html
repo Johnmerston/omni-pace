@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
     />
-    <meta name="theme-color" content="#06090d" />
+    <meta name="theme-color" content="#040915" />
     <meta name="color-scheme" content="dark" />
     <meta
       name="description"
@@ -16,6 +16,17 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Omni Pace" />
+    <script>
+      (function () {
+        try {
+          var allowed = ['crystal', 'clay', 'cream'];
+          var param = new URLSearchParams(window.location.search).get('theme');
+          var stored = window.localStorage.getItem('omni-pace-theme');
+          var theme = allowed.indexOf(param) >= 0 ? param : allowed.indexOf(stored) >= 0 ? stored : 'crystal';
+          document.documentElement.dataset.theme = theme;
+        } catch (error) {}
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <title>Omni Pace — GPS Speedometer</title>
@@ -49,13 +60,32 @@
             <span>ROTATE FOR COCKPIT VIEW</span>
           </div>
 
+          <button class="theme-btn" id="themeBtn" type="button" title="Switch theme (T)">
+            <span class="theme-btn-icon" aria-hidden="true">
+              <svg viewBox="0 0 20 20" focusable="false">
+                <circle cx="6.8" cy="10" r="4.4" />
+                <circle cx="10.1" cy="8" r="4.4" />
+                <circle cx="12.8" cy="10.8" r="4.4" />
+              </svg>
+            </span>
+            <span class="theme-btn-copy">
+              <span class="theme-btn-label">THEME</span>
+              <span class="theme-btn-name" id="themeName">CRYSTAL NIGHT</span>
+            </span>
+            <span class="theme-dots" id="themeDots" aria-hidden="true">
+              <i class="theme-dot theme-dot-crystal"></i>
+              <i class="theme-dot theme-dot-clay"></i>
+              <i class="theme-dot theme-dot-cream"></i>
+            </span>
+          </button>
+
           <div class="gauge" id="gauge">
             <svg class="dial" viewBox="0 0 600 600" aria-hidden="true" focusable="false">
               <defs>
                 <radialGradient id="dialBg" cx="50%" cy="40%" r="68%">
-                  <stop offset="0%" stop-color="#19212c" />
-                  <stop offset="46%" stop-color="#0e141c" />
-                  <stop offset="100%" stop-color="#070a0f" />
+                  <stop class="dial-bg-0" offset="0%" />
+                  <stop class="dial-bg-1" offset="46%" />
+                  <stop class="dial-bg-2" offset="100%" />
                 </radialGradient>
                 <radialGradient id="dialSheen" cx="30%" cy="14%" r="64%">
                   <stop offset="0%" stop-color="#ffffff" stop-opacity=".13" />
@@ -70,10 +100,10 @@
                   y2="140"
                   gradientUnits="userSpaceOnUse"
                 >
-                  <stop offset="0%" stop-color="#ffc15a" />
-                  <stop offset="42%" stop-color="#ff8a24" />
-                  <stop offset="78%" stop-color="#ff5a22" />
-                  <stop offset="100%" stop-color="#ff3b30" />
+                  <stop class="speed-stop-0" offset="0%" />
+                  <stop class="speed-stop-1" offset="42%" />
+                  <stop class="speed-stop-2" offset="78%" />
+                  <stop class="speed-stop-3" offset="100%" />
                 </linearGradient>
                 <linearGradient
                   id="needleGrad"
@@ -83,20 +113,20 @@
                   y2="300"
                   gradientUnits="userSpaceOnUse"
                 >
-                  <stop offset="0%" stop-color="#ffb347" />
-                  <stop offset="55%" stop-color="#ff7a1f" />
-                  <stop offset="100%" stop-color="#ff4530" />
+                  <stop class="needle-stop-0" offset="0%" />
+                  <stop class="needle-stop-1" offset="55%" />
+                  <stop class="needle-stop-2" offset="100%" />
                 </linearGradient>
                 <linearGradient id="rimGrad" x1="80" y1="70" x2="520" y2="540" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#ffffff" stop-opacity=".22" />
-                  <stop offset="38%" stop-color="#ffffff" stop-opacity=".04" />
-                  <stop offset="100%" stop-color="#ffffff" stop-opacity=".11" />
+                  <stop class="rim-stop-0" offset="0%" />
+                  <stop class="rim-stop-1" offset="38%" />
+                  <stop class="rim-stop-2" offset="100%" />
                 </linearGradient>
                 <filter id="needleGlow" x="-40%" y="-40%" width="180%" height="180%">
-                  <feDropShadow dx="0" dy="0" stdDeviation="7" flood-color="#ff7a1f" flood-opacity=".55" />
+                  <feDropShadow class="needle-shadow" dx="0" dy="0" stdDeviation="7" />
                 </filter>
                 <filter id="arcGlow" x="-20%" y="-20%" width="140%" height="140%">
-                  <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ff7a1f" flood-opacity=".55" />
+                  <feDropShadow class="arc-shadow" dx="0" dy="0" stdDeviation="4" />
                 </filter>
               </defs>
 
@@ -120,7 +150,7 @@
                   d="M 300 292.5 L 462 294 L 560 300 L 462 306 L 300 307.5 Z"
                   fill="url(#needleGrad)"
                 />
-                <circle cx="169" cy="300" r="5.2" fill="#ff8a24" />
+                <circle class="needle-dot" cx="169" cy="300" r="5.2" />
               </g>
 
               <g id="labels"></g>

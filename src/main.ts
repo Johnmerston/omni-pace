@@ -10,6 +10,7 @@ import './style.css';
 import { DemoDrive } from './lib/demo';
 import { formatCoordinate } from './lib/geo';
 import { formatDuration, formatPace } from './lib/pace';
+import type { ThemeName } from './lib/mapStyle';
 import { RideTracker, type GeoFix, type Signal, type TrackerSnapshot } from './lib/tracker';
 import { LiveMap, type MapMode } from './map';
 import { initGauge } from './ui/gauge';
@@ -34,6 +35,14 @@ const coordLon = must<HTMLElement>('#coordLon');
 const headingValue = must<HTMLElement>('#headingValue');
 const statusText = must<HTMLElement>('#statusText');
 const mapPin = must<HTMLElement>('#mapPin');
+
+const themeBtn = must<HTMLButtonElement>('#themeBtn');
+const themeName = must<HTMLElement>('#themeName');
+const themeDots = Array.from(must<HTMLElement>('#themeDots').children) as HTMLElement[];
+const metaThemeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+const metaStatusBar = document.querySelector<HTMLMetaElement>(
+  'meta[name="apple-mobile-web-app-status-bar-style"]',
+);
 
 const mapCard = must<HTMLElement>('#mapCard');
 const mapModeLabel = must<HTMLElement>('#mapModeLabel');
@@ -86,6 +95,27 @@ let geoBlocked = false;
 let lastGeoNoticeAt = 0;
 let mapMode: MapMode = 'loading';
 let mapFollowing = true;
+
+interface ThemeDef {
+  id: ThemeName;
+  name: string;
+  themeColor: string;
+  statusBar: 'black-translucent' | 'default';
+}
+
+const THEMES: readonly ThemeDef[] = [
+  { id: 'crystal', name: 'CRYSTAL NIGHT', themeColor: '#040915', statusBar: 'black-translucent' },
+  { id: 'clay', name: 'ADVENTURE CLAY', themeColor: '#120a06', statusBar: 'black-translucent' },
+  { id: 'cream', name: 'CREAM RETRO', themeColor: '#e9dabd', statusBar: 'default' },
+];
+const THEME_STORAGE_KEY = 'omni-pace-theme';
+
+function readInitialTheme(): ThemeName {
+  const fromDom = document.documentElement.dataset.theme;
+  return THEMES.find((theme) => theme.id === fromDom)?.id ?? 'crystal';
+}
+
+let currentTheme: ThemeName = readInitialTheme();
 
 let wakeLock: WakeLockSentinel | null = null;
 let displaySpeed = 0;
@@ -182,6 +212,46 @@ function updateMapHint(snapshot: TrackerSnapshot, signal: UiSignal): void {
   if (hint !== '') setText(mapHintText, hint);
 }
 
+function applyThemeUI(theme: ThemeName): void {
+  const index = Math.max(
+    0,
+    THEMES.findIndex((entry) => entry.id === theme),
+  );
+  const def = THEMES[index];
+  const next = THEMES[(index + 1) % THEMES.length];
+
+  currentTheme = def.id;
+  document.documentElement.dataset.theme = def.id;
+  if (metaThemeColor) metaThemeColor.content = def.themeColor;
+  if (metaStatusBar) metaStatusBar.content = def.statusBar;
+
+  setText(themeName, def.name);
+  themeDots.forEach((dot, dotIndex) => {
+    dot.classList.toggle('is-active', dotIndex === index);
+  });
+  themeBtn.dataset.theme = def.id;
+  const label = `Theme: ${def.name}. Switch to ${next.name}.`;
+  themeBtn.setAttribute('aria-label', label);
+  themeBtn.title = `${label} (T)`;
+}
+
+function cycleTheme(): void {
+  const index = Math.max(
+    0,
+    THEMES.findIndex((entry) => entry.id === currentTheme),
+  );
+  const next = THEMES[(index + 1) % THEMES.length].id;
+  applyThemeUI(next);
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, next);
+  } catch {
+    // Private browsing or storage disabled: the theme still switches for this visit.
+  }
+  liveMap.setTheme(next);
+}
+
+applyThemeUI(currentTheme);
+
 const liveMap = new LiveMap({
   container: must<HTMLElement>('#map'),
   northDial,
@@ -196,6 +266,7 @@ const liveMap = new LiveMap({
   },
 });
 syncMapChrome();
+themeBtn.addEventListener('click', cycleTheme);
 
 /* --------------------------------------------------------------------------
    Start / stop / reset
@@ -392,6 +463,9 @@ window.addEventListener('keydown', (event) => {
   } else if (event.key === 'd' || event.key === 'D') {
     event.preventDefault();
     toggleDemo();
+  } else if (event.key === 't' || event.key === 'T') {
+    event.preventDefault();
+    cycleTheme();
   }
 });
 

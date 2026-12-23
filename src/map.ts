@@ -8,6 +8,7 @@ import {
   DEFAULT_MAP_CENTER,
   DEFAULT_MAP_ZOOM,
   MAP_STYLE_URL,
+  type ThemeName,
 } from './lib/mapStyle';
 import type { Signal } from './lib/tracker';
 
@@ -45,6 +46,11 @@ const EMPTY_POSITION: MapPosition = {
   signal: 'idle',
 };
 
+function themeFromDom(): ThemeName {
+  const value = document.documentElement.dataset.theme;
+  return value === 'clay' || value === 'cream' || value === 'crystal' ? value : 'crystal';
+}
+
 /**
  * Live vector map for the right-hand panel.
  *
@@ -63,6 +69,9 @@ export class LiveMap {
   private marker: MlMarker | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private loadTimer: number | null = null;
+  private baseStyle: StyleSpecification | null = null;
+  private theme: ThemeName = themeFromDom();
+  private appliedTheme: ThemeName | null = null;
 
   private mode: MapMode = 'loading';
   private ready = false;
@@ -131,6 +140,14 @@ export class LiveMap {
     }
   }
 
+  /** Switch the vector style palette in place (no camera reset). */
+  setTheme(theme: ThemeName): void {
+    this.theme = theme;
+    if (!this.map || !this.ready || !this.baseStyle || this.appliedTheme === theme) return;
+    this.appliedTheme = theme;
+    this.map.setStyle(applyOmniTheme(this.baseStyle, theme), { diff: true });
+  }
+
   /** Remove map resources (used on page teardown / tests). */
   destroy(): void {
     this.destroyed = true;
@@ -156,7 +173,9 @@ export class LiveMap {
 
       this.mod = mod;
       mod.setWorkerUrl(maplibreWorkerUrl);
-      const style = applyOmniTheme(baseStyle);
+      this.baseStyle = baseStyle;
+      this.appliedTheme = this.theme;
+      const style = applyOmniTheme(baseStyle, this.theme);
 
       const map = new mod.Map({
         container: this.options.container,
@@ -190,6 +209,10 @@ export class LiveMap {
           this.loadTimer = null;
         }
         map.resize();
+        if (this.baseStyle && this.appliedTheme !== this.theme) {
+          this.appliedTheme = this.theme;
+          map.setStyle(applyOmniTheme(this.baseStyle, this.theme), { diff: true });
+        }
         this.setMode('ready');
         // Re-apply whatever arrived while the map was booting.
         this.lastKey = '';

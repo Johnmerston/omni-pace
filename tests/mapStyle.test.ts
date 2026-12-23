@@ -57,15 +57,37 @@ function paintOf(style: StyleSpecification, id: string): Record<string, unknown>
 }
 
 describe('applyOmniTheme', () => {
-  it('recolours the OpenFreeMap dark style into the cockpit palette', () => {
+  it('recolours the OpenFreeMap dark style into Crystal Night by default', () => {
     const styled = applyOmniTheme(baseStyle());
-    expect((styled as unknown as { name: string }).name).toBe('Omni Night');
-    expect(paintOf(styled, 'background')['background-color']).toBe('#071014');
-    expect(paintOf(styled, 'water')['fill-color']).toBe('#0a2832');
-    expect(paintOf(styled, 'highway_minor')['line-color']).toBe('#22363e');
-    expect(paintOf(styled, 'highway_major_inner')['line-color']).toBe('#3e5b65');
-    expect(paintOf(styled, 'highway_motorway_inner')['line-color']).toBe('#e0953c');
-    expect(paintOf(styled, 'place_city')['text-color']).toBe('#d1dddd');
+    expect((styled as unknown as { name: string }).name).toBe('Omni Crystal Night');
+    expect(paintOf(styled, 'background')['background-color']).toBe('#040b18');
+    expect(paintOf(styled, 'water')['fill-color']).toBe('#082341');
+    expect(paintOf(styled, 'highway_minor')['line-color']).toBe('#1c3a5b');
+    expect(paintOf(styled, 'highway_major_inner')['line-color']).toBe('#3c6ea3');
+    expect(paintOf(styled, 'highway_motorway_inner')['line-color']).toBe('#6fcbff');
+    expect(paintOf(styled, 'place_city')['text-color']).toBe('#d6e7fa');
+  });
+
+  it('builds a warm dusk palette for Adventure Clay', () => {
+    const styled = applyOmniTheme(baseStyle(), 'clay');
+    expect((styled as unknown as { name: string }).name).toBe('Omni Adventure Clay');
+    expect(paintOf(styled, 'background')['background-color']).toBe('#160d09');
+    expect(paintOf(styled, 'water')['fill-color']).toBe('#103034');
+    expect(paintOf(styled, 'highway_minor')['line-color']).toBe('#3f2d22');
+    expect(paintOf(styled, 'highway_motorway_inner')['line-color']).toBe('#eb9445');
+    expect(paintOf(styled, 'place_city')['text-color']).toBe('#f0d7bd');
+  });
+
+  it('builds a vintage paper palette for Cream Retro', () => {
+    const styled = applyOmniTheme(baseStyle(), 'cream');
+    expect((styled as unknown as { name: string }).name).toBe('Omni Cream Retro');
+    expect(paintOf(styled, 'background')['background-color']).toBe('#efe4ce');
+    expect(paintOf(styled, 'water')['fill-color']).toBe('#a9cbc4');
+    expect(paintOf(styled, 'highway_minor')['line-color']).toBe('#fcf6ea');
+    expect(paintOf(styled, 'highway_motorway_inner')['line-color']).toBe('#f0a43a');
+    expect(paintOf(styled, 'place_city')['text-color']).toBe('#4a3728');
+    expect(paintOf(styled, 'highway_name_other')['text-color']).toBe('#443324');
+    expect(paintOf(styled, 'place_city')['text-halo-color']).toBe('#f5ecd9');
   });
 
   it('keeps non-colour paint properties such as road widths intact', () => {
@@ -78,7 +100,7 @@ describe('applyOmniTheme', () => {
     const styled = applyOmniTheme(baseStyle());
     const wood = paintOf(styled, 'landcover_wood');
     expect(wood['fill-pattern']).toBeUndefined();
-    expect(wood['fill-color']).toBe('#0f231d');
+    expect(wood['fill-color']).toBe('#0a2035');
     expect(wood['fill-opacity']).toBeDefined();
   });
 

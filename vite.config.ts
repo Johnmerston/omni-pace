@@ -15,8 +15,8 @@ export default defineConfig({
         short_name: 'Omni Pace',
         description:
           'A cockpit-style GPS speedometer: km/h on the outside ring, time per kilometre in the centre.',
-        theme_color: '#06090d',
-        background_color: '#06090d',
+        theme_color: '#040915',
+        background_color: '#040915',
         display: 'standalone',
         orientation: 'any',
         start_url: '.',
