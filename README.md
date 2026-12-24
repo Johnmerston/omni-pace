@@ -7,7 +7,7 @@
 A GPS speedometer and navigation map for the phone — built for a 2012 three-cylinder Omni van that doesn't have a working speedo.
 
 - **Top speed bar:** a glowing horizontal 0–120 km/h track with a travelling numeric orb. As speed changes the orb glides along the track, the illuminated fill stretches behind it and the scale marks light up as they are passed. GPS status, a tap-to-reset trip strip (distance, time, average, max) and **START / STOP** live in the same bar.
-- **Left panel:** a **PACE** card showing how long one kilometre takes (e.g. `2:00 MIN / KM` at 30 km/h, `54 SEC / KM` at 67 km/h) above a live analog watch with a blue cushion case, sunburst dial, date window and steel bracelet. The watch follows the device's local time.
+- **Left panel:** a **PACE** card showing how long one kilometre takes (e.g. `2:00 MIN / KM` at 30 km/h, `54 SEC / KM` at 67 km/h) above a live dial-only analog clock — a blue cushion-square case, sunburst dial and date window, with no strap. The clock follows the device's local time.
 - **Map panel:** a clean, north-up vector map that follows your position. It's just a map by default — with the vehicle marker and attribution — until you tap the round search button in the bottom-right corner. Search opens a place finder; picking a result calculates a real driving route, draws it on the map with a destination pin and shows turn-by-turn instructions, remaining distance, time, ETA and arrival. Dragging the map pauses follow and reveals **RECENTER**. Leaving the route triggers a reroute.
 - **Four switchable themes:** the round **THEME** key beside the map cycles **Titan Blue → Crystal Night → Adventure Clay → Cream Retro**. The whole cockpit and the vector map restyle together, mid-route included, and the choice is saved on the device.
 - **PWA:** installs to the iPhone Home Screen, keeps the screen awake while tracking, and caches the app shell for offline use. Without a network connection the map panel falls back to a simple placeholder while speed, pace, watch and trip stats keep working. There is no backend and no analytics.
@@ -26,7 +26,7 @@ A GPS speedometer and navigation map for the phone — built for a 2012 three-cy
 
 1. Open the GitHub Pages URL on the iPhone in Safari.
 2. Tap **Share → Add to Home Screen**, then open **Omni Pace** from the Home Screen.
-3. Turn the phone sideways (landscape is the primary layout; portrait stacks the map above pace and watch) and mount it where you can see it without holding it.
+3. Turn the phone sideways — landscape is the primary layout, with a compact scale for phone-height screens; portrait stacks the map above pace and clock. The layout respects iPhone safe areas (rounded corners and the landscape Dynamic Island) when installed to the Home Screen.
 4. Tap **START** and allow location access with **Precise Location** on.
 5. **STOP** ends the trip (and any active navigation) but keeps the trip stats visible. Tap the trip strip in the speed bar to reset distance, time, average and max. The round **THEME** key switches themes.
 
@@ -58,7 +58,7 @@ Useful for previewing the instrument and navigation without GPS or permission:
 - **Titan Blue** (default) — cobalt and royal blue panels, polished steel highlights, deep blue sunburst watch dial, glowing ice-blue speed track and a cobalt night map. Derived from the SPEEDO layout and a Titan Classique Slim Square blue dial watch.
 - **Crystal Night** — deep sapphire glass, icy cyan speed bar, cyan pace accent and a dark blue night map.
 - **Adventure Clay** — terracotta dusk, sun-baked orange speed bar, turquoise pace accent, sand-coloured type and warm clay streets with orange highways.
-- **Cream Retro** — cream paper backdrop, an espresso speed bar with amber fill, a brass-cased watch, orange accent and a light vintage paper map.
+- **Cream Retro** — cream paper backdrop, an espresso speed bar with amber fill, a brass-cased clock, orange accent and a light vintage paper map.
 
 The round **THEME** key beside the map cycles all four; `T` does the same on a keyboard. The choice is stored in `localStorage` under `omni-pace-theme-v2`, and the page's browser/status-bar theme colour follows along. The app icon stays the same across themes.
 
@@ -97,7 +97,7 @@ The evidence base behind the alternative themes and the clean-map layout is coll
 ## Stack
 
 - Vite 8 + TypeScript, no UI framework.
-- HTML/CSS glowing speed track with a travelling numeric orb; inline SVG live analog watch; CSS custom-property theme system (`data-theme` on `<html>`) with four complete palettes.
+- HTML/CSS glowing speed track with a travelling numeric orb; inline SVG dial-only analog clock; CSS custom-property theme system (`data-theme` on `<html>`) with four complete palettes.
 - MapLibre GL JS 6, lazy-loaded, with an OpenFreeMap style fetched and recoloured at runtime for each theme. MapLibre's worker is emitted as a hashed asset so it works on GitHub Pages subpaths and in the PWA precache.
 - OpenStreetMap Nominatim (explicit place search) and the public OSRM demo server (driving routes); pure TypeScript helpers for search, route parsing, progress projection, off-route detection and turn instructions.
 - `vite-plugin-pwa` (Workbox `autoUpdate`) for offline app shell + manifest.
@@ -142,11 +142,11 @@ Vite is configured with `base: './'` and relative manifest/service-worker paths,
 ## Project layout
 
 ```text
-index.html                  markup: speed bar, pace + watch panel, clean map, search/nav overlays, fallback art
-src/main.ts                 GPS lifecycle, speed bar, theme cycling, watch, search + navigation state, toast
+index.html                  markup: speed bar, pace + clock panel, clean map, search/nav overlays, fallback art
+src/main.ts                 GPS lifecycle, speed bar, theme cycling, clock, search + navigation state, toast
 src/map.ts                  MapLibre boot, live theme swap, north-up follow camera, markers, route layers
-src/style.css               four theme variable sets + cockpit layout, speed orb glow, map overlays
-src/ui/watch.ts             live SVG analog watch (hands, date, crown, bracelet)
+src/style.css               four theme variable sets + cockpit layout, safe areas, speed orb glow, map overlays
+src/ui/watch.ts             live SVG analog clock dial (hands, date, case, crown — no strap)
 src/lib/navigation.ts       Nominatim search, OSRM routing, progress projection, instruction + arrow mapping
 src/lib/pace.ts             pace/speed conversion + max speed
 src/lib/geo.ts              haversine, bearing, coordinate formatting

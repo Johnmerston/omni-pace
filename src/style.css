@@ -1320,7 +1320,9 @@ svg {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  width: calc(100% - 16px);
   min-height: 76px;
+  margin-inline: auto;
   padding: 8px 11px 9px;
   border: 1.5px solid var(--pace-border);
   border-radius: 19px;
@@ -1410,16 +1412,15 @@ svg {
   flex: 1;
   place-items: center;
   min-height: 0;
-  padding: 0 2px 1px;
+  padding: 0;
+  overflow: hidden;
 }
 
 .watch {
-  display: block;
-  width: auto;
-  max-width: 100%;
-  height: 100%;
-  max-height: 100%;
-  aspect-ratio: 200 / 246;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
   filter: var(--watch-shadow);
   transition: filter 0.3s ease;
 }
@@ -2148,7 +2149,7 @@ svg {
   align-items: center;
   gap: 10px;
   width: max-content;
-  max-width: calc(100% - 70px);
+  max-width: calc(100% - 114px);
   min-height: 56px;
   padding: 8px 8px 8px 9px;
   border: 1px solid var(--nav-border);
@@ -2389,7 +2390,7 @@ svg {
    SHORT LANDSCAPE (browser chrome visible, height <= 350)
    ========================================================================== */
 
-@media (orientation: landscape) and (max-height: 350px) {
+@media (orientation: landscape) and (max-height: 440px) {
   .app {
     padding: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right))
       calc(6px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
@@ -2551,7 +2552,7 @@ svg {
     top: 8px;
     right: auto;
     left: 47px;
-    max-width: calc(100% - 58px);
+    max-width: calc(100% - 100px);
     min-height: 50px;
     padding: 6px 6px 6px 7px;
     border-radius: 15px;
@@ -2749,8 +2750,10 @@ svg {
   }
 
   .pace-card {
+    width: 100%;
     height: 100%;
     min-height: 0;
+    margin: 0;
     justify-content: center;
     padding: 12px 13px;
     border-radius: 18px;
@@ -2783,12 +2786,6 @@ svg {
     padding: 0;
   }
 
-  .watch {
-    width: auto;
-    max-width: 100%;
-    height: 200px;
-  }
-
   .theme-btn {
     top: calc(8px + 8px + 10px);
     left: calc(8px + 8px + 13px);
@@ -2812,7 +2809,7 @@ svg {
     top: 8px;
     right: auto;
     left: 66px;
-    max-width: calc(100% - 76px);
+    max-width: calc(100% - 126px);
   }
 
   .nav-instruction {
@@ -2855,9 +2852,22 @@ svg {
   .clock-stage {
     height: 174px;
   }
+}
 
-  .watch {
-    height: 174px;
+/* ==========================================================================
+   iPHONE STANDALONE LANDSCAPE — keep the top bar clear of the Dynamic Island
+   ========================================================================== */
+
+@media (orientation: landscape) and (display-mode: standalone) and (max-height: 520px) {
+  .app {
+    padding-top: max(calc(6px + env(safe-area-inset-top, 0px)), 38px);
+  }
+}
+
+/* iOS standalone fallback (navigator.standalone) */
+@media (orientation: landscape) and (max-height: 520px) {
+  html.pwa-standalone .app {
+    padding-top: max(calc(6px + env(safe-area-inset-top, 0px)), 38px);
   }
 }
 

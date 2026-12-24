@@ -24,6 +24,9 @@
           var stored = window.localStorage.getItem('omni-pace-theme-v2');
           var theme = allowed.indexOf(param) >= 0 ? param : allowed.indexOf(stored) >= 0 ? stored : 'titan';
           document.documentElement.dataset.theme = theme;
+          if (window.navigator.standalone === true) {
+            document.documentElement.classList.add('pwa-standalone');
+          }
         } catch (error) {}
       })();
     </script>
