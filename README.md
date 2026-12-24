@@ -2,15 +2,15 @@
 
 **Live:** https://johnmerston.github.io/omni-pace/ · **Repo:** https://github.com/Johnmerston/omni-pace
 
-![Omni Pace cockpit in the default Titan Blue theme, showing 67 km/h, pace, analog watch and live map](docs/screenshot.webp)
+![Omni Pace cockpit in the default Titan Blue theme, showing 67 km/h, pace, date, analog clock and live map](docs/screenshot.webp)
 
 A GPS speedometer and navigation map for the phone — built for a 2012 three-cylinder Omni van that doesn't have a working speedo.
 
-- **Top speed bar:** a glowing horizontal 0–120 km/h track with a travelling numeric orb. As speed changes the orb glides along the track, the illuminated fill stretches behind it and the scale marks light up as they are passed. GPS status, a tap-to-reset trip strip (distance, time, average, max) and **START / STOP** live in the same bar.
-- **Left panel:** a **PACE** card showing how long one kilometre takes (e.g. `2:00 MIN / KM` at 30 km/h, `54 SEC / KM` at 67 km/h) above a live dial-only analog clock — a blue cushion-square case, sunburst dial and date window, with no strap. The clock follows the device's local time.
-- **Map panel:** a clean, north-up vector map that follows your position. It's just a map by default — with the vehicle marker and attribution — until you tap the round search button in the bottom-right corner. Search opens a place finder; picking a result calculates a real driving route, draws it on the map with a destination pin and shows turn-by-turn instructions, remaining distance, time, ETA and arrival. Dragging the map pauses follow and reveals **RECENTER**. Leaving the route triggers a reroute.
+- **Top speed bar:** a large fixed **km/h** readout beside a thick, glowing 0–120 bar that fills as speed rises, with scale marks that light up as they are passed. GPS status, a tap-to-reset trip strip (distance, time, average, max) and **START / STOP** live in the same bar.
+- **Left panel:** a compact **PACE** card showing how long one kilometre takes (e.g. `2:00 MIN / KM` at 30 km/h, `54 SEC / KM` at 67 km/h), a date bar below it (`FRI · 25 DEC 2026`), and a live dial-only analog clock — a blue cushion-square case, sunburst dial and date window, with no strap. The clock and date follow the device's local time.
+- **Map panel:** a clean, north-up vector map that follows your position. While following, the arrow stays pinned at the centre and the map moves beneath it. It's just a map by default — with the arrow and attribution — until you tap the round search button in the bottom-right corner. Search takes a place name or a pasted **Google Maps link**; picking a result calculates a real driving route, draws it on the map with a destination pin and shows turn-by-turn instructions, remaining distance, time, ETA and arrival. Dragging the map pauses follow, drops the arrow to your true position and reveals **RECENTER**. Leaving the route triggers a reroute.
 - **Four switchable themes:** the round **THEME** key beside the map cycles **Titan Blue → Crystal Night → Adventure Clay → Cream Retro**. The whole cockpit and the vector map restyle together, mid-route included, and the choice is saved on the device.
-- **PWA:** installs to the iPhone Home Screen, keeps the screen awake while tracking, and caches the app shell for offline use. Without a network connection the map panel falls back to a simple placeholder while speed, pace, watch and trip stats keep working. There is no backend and no analytics.
+- **PWA:** installs to the iPhone Home Screen, keeps the screen awake while tracking, and caches the app shell for offline use. Without a network connection the map panel falls back to a simple placeholder while speed, pace, clock and trip stats keep working. There is no backend and no analytics.
 
 | Titan Blue (default) | Crystal Night |
 | --- | --- |
@@ -35,12 +35,16 @@ Tracking only runs while the page is open and the screen stays on. Locking the p
 ### Live map and navigation
 
 - **Map engine:** [MapLibre GL JS](https://maplibre.org/) 6 with vector tiles and style from [OpenFreeMap](https://openfreemap.org/) — free, no API key, no registration. The fetched `dark` style is recoloured in the browser to match the active theme: cobalt and steel for Titan Blue, deep sapphire for Crystal Night, terracotta dusk for Adventure Clay, or vintage paper for Cream Retro. Switching themes restyles the live map in place without moving the camera and restores any active route.
-- **Map behaviour:** the camera follows your position, north-up. On the first fix it moves to your location; while following it keeps you in view. Dragging the map pauses follow and shows **RECENTER**. The map itself stays clean: marker, attribution, search key and, when searching or navigating, the panels you asked for.
-- **Search:** the round search button in the map's bottom-right corner opens the place finder. Search is explicit — press Enter or the arrow button (there is no type-ahead/autocomplete). Results come from OpenStreetMap [Nominatim](https://nominatim.org/). Selecting a place needs a live GPS position, so tap **START** first if you haven't.
+- **Map behaviour:** the camera follows your position, north-up. On the first fix it eases to your location while the arrow stays fixed at the centre; as new fixes arrive the map slides underneath the arrow instead of letting the arrow drift. Dragging the map pauses follow, reveals **RECENTER** and shows the arrow at its real map position until you recenter. The map itself stays clean: arrow, attribution, search key and, when searching or navigating, the panels you asked for.
+- **Search:** the round search button in the map's bottom-right corner opens the place finder. Search is explicit — press Enter or the arrow button (there is no type-ahead/autocomplete). It accepts free text (OpenStreetMap [Nominatim](https://nominatim.org/)) or a pasted **map link**:
+  - Full Google Maps URLs (and Apple Maps `ll=` links) are read locally: coordinates come from `!3d/!4d`, `@lat,lng`, or query parameters such as `q=lat,lng`.
+  - Google Maps **short links** such as `https://maps.app.goo.gl/…` (also `goo.gl/maps`, `g.co`) are expanded to their final URL through the [Jina reader](https://r.jina.ai/), because Google's short-link hosts do not allow cross-origin redirects in the browser. For example paste `https://maps.app.goo.gl/7AmXBtULq5hsGDAB9` and it resolves to Kaniyur Toll Plaza.
+  - Text-only map links fall back to a Nominatim lookup by the place name in the link.
+  Selecting a place needs a live GPS position, so tap **START** first if you haven't.
 - **Routing:** selecting a result requests a driving route from your current position to that place using the public [OSRM](https://project-osrm.org/) demo server, then draws the route with a destination pin. The banner shows the next manoeuvre, distance to it, remaining distance, remaining time and ETA. Arrival is detected within 25 m of the destination; straying more than ~55 m off the route for a couple of fixes triggers an automatic reroute from your current position. **×** on the banner ends navigation; **STOP** also ends it.
-- **Offline / failures:** the placeholder map art appears while MapLibre boots, and returns with `MAP UNAVAILABLE · SPEED & PACE STILL LIVE` if the style or tiles can't load. Search is disabled while the map isn't ready, and speeds, pace, watch and trip stats keep working from GPS. Routing and search also need a network connection.
-- **Privacy note:** the app has no backend. Loading the map sends tile, style and glyph requests to `tiles.openfreemap.org`, revealing the map area viewed. Searching sends your typed query (and a coarse viewbox around your position when known) to `nominatim.openstreetmap.org`. Requesting a route sends your origin and chosen destination coordinates to `router.project-osrm.org`. These are public, best-effort community/demo services with usage policies and no uptime guarantee; heavy use should be pointed at your own endpoints. GPS coordinates are never sent to an app server of ours.
-- **Attribution:** the map panel always shows `© OpenFreeMap · © OpenMapTiles · © OpenStreetMap · Route OSRM`, linking to each project; the search panel credits OpenStreetMap Nominatim. Map data © OpenStreetMap contributors, available under the Open Database License.
+- **Offline / failures:** the placeholder map art appears while MapLibre boots, and returns with `MAP UNAVAILABLE · SPEED & PACE STILL LIVE` if the style or tiles can't load. Search is disabled while the map isn't ready, and speeds, pace, clock and trip stats keep working from GPS. Routing and search also need a network connection.
+- **Privacy note:** the app has no backend. Loading the map sends tile, style and glyph requests to `tiles.openfreemap.org`, revealing the map area viewed. Searching sends your typed query (and a coarse viewbox around your position when known) to `nominatim.openstreetmap.org`. Pasting a **short** map link sends that short URL to `r.jina.ai` to resolve the redirect; full map links are parsed on-device without any request. Requesting a route sends your origin and chosen destination coordinates to `router.project-osrm.org`. These are public, best-effort community/demo services with usage policies and no uptime guarantee; heavy use should be pointed at your own endpoints. GPS coordinates are never sent to an app server of ours.
+- **Attribution:** the map panel always shows `© OpenFreeMap · © OpenMapTiles · © OpenStreetMap · Route OSRM`, linking to each project; the search panel credits OpenStreetMap Nominatim for text search and r.jina.ai for Google link expansion. Map data © OpenStreetMap contributors, available under the Open Database License.
 
 ### Demo mode
 
@@ -49,7 +53,7 @@ Useful for previewing the instrument and navigation without GPS or permission:
 - Open `https://<your-site>/?demo=1` for a simulated drive loop around Bengaluru.
 - Add `&speed=67` (any 0–120 value) to hold a constant speed for screenshots.
 - Add `&theme=crystal` (or `titan`, `clay`, `cream`) to preview a theme directly.
-- Search works in demo mode too: for example open `?demo=1&speed=25`, tap the search button and try `Cubbon Park Bengaluru`.
+- Search and map links work in demo mode too: for example open `?demo=1&speed=25`, tap the search button and try `Cubbon Park Bengaluru`, a full Google Maps URL, or a short link such as `https://maps.app.goo.gl/7AmXBtULq5hsGDAB9`.
 - On desktop: `D` toggles the demo, `Space` starts/stops, `R` resets the trip, `T` cycles themes, `/` opens or closes search and `Esc` closes it.
 - If location is blocked, the error toast also offers **TRY DEMO**. That preview is one-off: stop it and the next **START** goes back to real GPS. (The `?demo=1` URL keeps demo mode until you reload without it.)
 
@@ -84,8 +88,8 @@ Formula: `pace (min/km) = 60 / speed (km/h)`. At standstill, or below 2.5 km/h, 
 - `navigator.geolocation.watchPosition` with high accuracy and no cached positions.
 - Fixes worse than ±45 m horizontal accuracy are ignored; a ±12 m / ±25 m threshold drives the green / amber / red GPS status.
 - Speed prefers the platform's Doppler speed (`coords.speed`) and falls back to displacement over time. Displacement-derived spikes are soft-clipped.
-- Speed is smoothed twice: a ~0.9 s exponential filter on fixes, then a ~0.17 s easing in the animation loop that drives the orb, readout and pace.
-- The speed orb clamps at the 120 end of the track, while the numeric readout can show a higher speed. Scale markings are 0, 20, 40, 60, 80, 100, 120 km/h.
+- Speed is smoothed twice: a ~0.9 s exponential filter on fixes, then a ~0.17 s easing in the animation loop that drives the readout, bar and pace.
+- The speed bar clamps at the 120 end of the track, while the numeric readout can show a higher speed. Scale markings are 0, 20, 40, 60, 80, 100, 120 km/h.
 - Trip distance is accumulated only from moving, accurate steps, with a small gate that rejects GPS drift while stopped.
 - No fix for 4.5 s → **SIGNAL STALE** (last reading held and visibly dimmed). No fix for 9 s → **NO SIGNAL** (speed and pace drop to `—`/zero).
 - iOS/Android may pause geolocation when the page is in the background. Returning to the app resets staleness once new fixes arrive.
@@ -97,12 +101,12 @@ The evidence base behind the alternative themes and the clean-map layout is coll
 ## Stack
 
 - Vite 8 + TypeScript, no UI framework.
-- HTML/CSS glowing speed track with a travelling numeric orb; inline SVG dial-only analog clock; CSS custom-property theme system (`data-theme` on `<html>`) with four complete palettes.
+- HTML/CSS large numeric speed readout with a thick glowing bar; inline SVG dial-only analog clock; CSS custom-property theme system (`data-theme` on `<html>`) with four complete palettes.
 - MapLibre GL JS 6, lazy-loaded, with an OpenFreeMap style fetched and recoloured at runtime for each theme. MapLibre's worker is emitted as a hashed asset so it works on GitHub Pages subpaths and in the PWA precache.
-- OpenStreetMap Nominatim (explicit place search) and the public OSRM demo server (driving routes); pure TypeScript helpers for search, route parsing, progress projection, off-route detection and turn instructions.
+- OpenStreetMap Nominatim (explicit place search), Google/Apple Maps link parsing and the public OSRM demo server (driving routes); pure TypeScript helpers for search, map links, route parsing, progress projection, off-route detection and turn instructions.
 - `vite-plugin-pwa` (Workbox `autoUpdate`) for offline app shell + manifest.
 - Barlow Condensed and JetBrains Mono (bundled locally; no font CDN).
-- Vitest unit tests for pace conversion, geo maths, the trip/speed state machine, route instructions/progress, and all four map palettes.
+- Vitest unit tests for pace conversion, geo maths, the trip/speed state machine, map-link parsing, route instructions/progress, and all four map palettes.
 
 ## Develop
 
@@ -142,18 +146,18 @@ Vite is configured with `base: './'` and relative manifest/service-worker paths,
 ## Project layout
 
 ```text
-index.html                  markup: speed bar, pace + clock panel, clean map, search/nav overlays, fallback art
-src/main.ts                 GPS lifecycle, speed bar, theme cycling, clock, search + navigation state, toast
-src/map.ts                  MapLibre boot, live theme swap, north-up follow camera, markers, route layers
-src/style.css               four theme variable sets + cockpit layout, safe areas, speed orb glow, map overlays
+index.html                  markup: speed bar, pace + date + clock panel, clean map, search/nav overlays, fallback art
+src/main.ts                 GPS lifecycle, speed bar, theme cycling, date bar, clock, search + navigation state, toast
+src/map.ts                  MapLibre boot, live theme swap, centre-locked arrow/follow camera, route layers
+src/style.css               four theme variable sets + cockpit layout, safe areas, thick speed bar, map overlays
 src/ui/watch.ts             live SVG analog clock dial (hands, date, case, crown — no strap)
-src/lib/navigation.ts       Nominatim search, OSRM routing, progress projection, instruction + arrow mapping
+src/lib/navigation.ts       Nominatim search, Google/Apple Maps link parsing, OSRM routing, progress + instructions
 src/lib/pace.ts             pace/speed conversion + max speed
 src/lib/geo.ts              haversine, bearing, coordinate formatting
 src/lib/tracker.ts          speed smoothing, trip stats, staleness state machine
 src/lib/demo.ts             synthetic GPS feed for previews
 src/lib/mapStyle.ts         OpenFreeMap dark style -> 4 theme palettes (Titan default)
-tests/                      Vitest suites (39 tests)
+tests/                      Vitest suites (44 tests)
 scripts/generate-icons.mjs  vector app icon + PNG sizes
 SPEEDO.pptx                 layout reference deck
 ```

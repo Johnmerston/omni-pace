@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   formatRouteDistance,
   instructionFor,
+  isMapLink,
+  parseMapLink,
   routeProgress,
   turnArrowAngle,
   type NavigationRoute,
@@ -135,6 +137,52 @@ describe('routeProgress', () => {
     expect(progress.progressMeters).toBe(0);
     expect(progress.remainingMeters).toBe(1000);
     expect(progress.arrived).toBe(false);
+  });
+});
+
+describe('map links', () => {
+  it('recognises Google Maps short, full and Apple Maps links', () => {
+    expect(isMapLink('https://maps.app.goo.gl/7AmXBtULq5hsGDAB9')).toBe(true);
+    expect(isMapLink('paste this https://www.google.com/maps/place/Foo/@12.97,77.59,17z')).toBe(true);
+    expect(isMapLink('maps.google.co.in/maps/place/Foo/@12.97,77.59,17z')).toBe(true);
+    expect(isMapLink('https://maps.apple.com/?ll=12.97,77.59&q=Cubbon')).toBe(true);
+    expect(isMapLink('MG Road Bengaluru')).toBe(false);
+    expect(isMapLink('https://example.com/maps/place/Foo')).toBe(false);
+  });
+
+  it('extracts the place pin and name from a full Google Maps URL', () => {
+    const url =
+      'https://www.google.com/maps/place/Kaniyur+Toll+Plaza/@11.095197,77.1488242,17z/data=!3m1!4b1!4m6!3m5!1s0x3ba8ffa71f9f66d7:0xdc452e4bfd0aabdc!8m2!3d11.0951917!4d77.1513991!16s%2Fg%2F11bwh5dk4k?entry=tts';
+    const place = parseMapLink(url);
+    expect(place).not.toBeNull();
+    expect(place?.name).toBe('Kaniyur Toll Plaza');
+    expect(place?.lat).toBeCloseTo(11.0951917, 6);
+    expect(place?.lon).toBeCloseTo(77.1513991, 6);
+    expect(place?.detail).toContain('Google Maps link');
+  });
+
+  it('falls back to the @lat,lng camera centre when there is no pin', () => {
+    const place = parseMapLink('https://www.google.com/maps/@12.9716,77.5946,15z');
+    expect(place?.lat).toBeCloseTo(12.9716, 5);
+    expect(place?.lon).toBeCloseTo(77.5946, 5);
+    expect(place?.name).toBe('Shared location');
+  });
+
+  it('reads query-string coordinates and labels', () => {
+    const pinned = parseMapLink('https://www.google.com/maps/search/?api=1&query=12.9716,77.5946');
+    expect(pinned?.lat).toBeCloseTo(12.9716, 5);
+    expect(pinned?.lon).toBeCloseTo(77.5946, 5);
+
+    const labelled = parseMapLink(
+      'https://maps.google.com/?q=12.9716,77.5946+(Cubbon+Park)',
+      'Fallback',
+    );
+    expect(labelled?.name).toBe('Cubbon Park');
+    expect(labelled?.lat).toBeCloseTo(12.9716, 5);
+  });
+
+  it('does not try to parse coordinates out of a short link', () => {
+    expect(parseMapLink('https://maps.app.goo.gl/7AmXBtULq5hsGDAB9')).toBeNull();
   });
 });
 

@@ -12,6 +12,8 @@ import type { ThemeName } from './lib/mapStyle';
 import {
   fetchDrivingRoute,
   formatRouteDistance,
+  isMapLink,
+  resolveMapLink,
   routeProgress,
   searchPlaces,
   turnArrowAngle,
@@ -46,14 +48,15 @@ const startBtn = must<HTMLButtonElement>('#startBtn');
 const startLabel = must<HTMLElement>('#startLabel');
 const resetBtn = must<HTMLButtonElement>('#resetBtn');
 
-const speedBar = must<HTMLElement>('#speedBar');
 const speedFill = must<HTMLElement>('#speedFill');
-const speedOrb = must<HTMLElement>('#speedOrb');
-const speedOrbValue = must<HTMLElement>('#speedOrbValue');
+const speedValue = must<HTMLElement>('#speedValue');
 const speedScale = must<HTMLElement>('#speedScale');
 
 const paceValue = must<HTMLElement>('#paceValue');
 const paceUnit = must<HTMLElement>('#paceUnit');
+const dateBar = must<HTMLElement>('.date-bar');
+const dateDay = must<HTMLElement>('#dateDay');
+const dateText = must<HTMLElement>('#dateText');
 const statusText = must<HTMLElement>('#statusText');
 
 const statDistance = must<HTMLElement>('#statDistance');
@@ -85,6 +88,41 @@ const toastDemo = must<HTMLButtonElement>('#toastDemo');
 const toastClose = must<HTMLButtonElement>('#toastClose');
 
 initWatch(must<HTMLElement>('#watch'));
+
+/* --------------------------------------------------------------------------
+   Date bar (device local date)
+   -------------------------------------------------------------------------- */
+
+const DAY_NAMES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as const;
+const MONTH_NAMES = [
+  'JAN',
+  'FEB',
+  'MAR',
+  'APR',
+  'MAY',
+  'JUN',
+  'JUL',
+  'AUG',
+  'SEP',
+  'OCT',
+  'NOV',
+  'DEC',
+] as const;
+
+function updateDateBar(): void {
+  const now = new Date();
+  setText(dateDay, DAY_NAMES[now.getDay()]);
+  setText(dateText, `${now.getDate()} ${MONTH_NAMES[now.getMonth()]} ${now.getFullYear()}`);
+  dateBar.setAttribute(
+    'aria-label',
+    `Today: ${now.toLocaleDateString(undefined, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    })}`,
+  );
+}
 
 /* --------------------------------------------------------------------------
    Text helpers + state
@@ -340,7 +378,7 @@ async function runPlaceSearch(): Promise<void> {
   const query = placeInput.value.trim();
   if (query.length < 2) {
     clearPlaceResults();
-    setSearchStatus('Type a place, street or landmark.', 'error');
+    setSearchStatus('Type a place or address, or paste a Google Maps link.', 'error');
     placeInput.focus({ preventScroll: true });
     return;
   }
@@ -348,32 +386,60 @@ async function runPlaceSearch(): Promise<void> {
   if (searchController) searchController.abort();
   const controller = new AbortController();
   searchController = controller;
+  const link = isMapLink(query);
   let timedOut = false;
-  const timer = window.setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, 9500);
+  const timer = window.setTimeout(
+    () => {
+      timedOut = true;
+      controller.abort();
+    },
+    link ? 16000 : 9500,
+  );
 
   clearPlaceResults();
   setSearchLoading(true);
-  setSearchStatus('Searching…');
+  setSearchStatus(link ? 'Reading Google Maps link…' : 'Searching…');
 
   const live = tracker.sample(Date.now());
   const near =
     live.lat !== null && live.lon !== null ? { lat: live.lat, lon: live.lon } : undefined;
 
   try {
+    if (link) {
+      const place = await resolveMapLink(query, { near, signal: controller.signal });
+      if (searchController !== controller) return;
+      if (!place) {
+        setSearchStatus(
+          "Couldn't read a location from that Maps link. Open it, wait for the place to load, then copy the full link or search by name.",
+          'error',
+        );
+        return;
+      }
+      renderPlaceResults([place]);
+      setSearchStatus('Google Maps location found — choose it to start navigation.');
+      return;
+    }
+
     const places = await searchPlaces(query, { near, signal: controller.signal });
     if (searchController !== controller) return;
     renderPlaceResults(places);
     if (places.length === 0) {
-      setSearchStatus('No places found. Try a landmark, street or area.');
+      setSearchStatus('No places found. Try a landmark, street, area, or paste a Google Maps link.');
     } else {
       setSearchStatus(`${places.length} ${places.length === 1 ? 'place' : 'places'} found — choose a destination.`);
     }
   } catch {
     if (searchController !== controller) return;
     if (controller.signal.aborted && !timedOut) return;
+    if (link) {
+      setSearchStatus(
+        timedOut
+          ? 'Reading the Google Maps link timed out. Check your connection and try again.'
+          : "Couldn't open that short Maps link. Paste the full google.com/maps link, or search the place by name.",
+        'error',
+      );
+      return;
+    }
     setSearchStatus(
       timedOut
         ? 'Search timed out. Check your connection and try again.'
@@ -640,7 +706,7 @@ placeInput.addEventListener('input', () => {
     setSearchLoading(false);
   }
   clearPlaceResults();
-  setSearchStatus('Press Enter or the arrow to search.');
+  setSearchStatus('Press Enter to search, or paste a Google Maps link.');
 });
 
 navExitBtn.addEventListener('click', () => endNavigation());
@@ -672,10 +738,11 @@ function buildSpeedScale(): void {
 
 function updateSpeedBar(speedKmh: number): void {
   const fraction = Math.min(1, Math.max(0, speedKmh / MAX_SPEED_KMH));
-  const pct = `${(fraction * 100).toFixed(2)}%`;
-  speedOrb.style.left = pct;
-  speedFill.style.width = pct;
-  speedBar.style.setProperty('--orb-glow-x', `${(fraction * 210).toFixed(1)}%`);
+  const empty = fraction < 0.004;
+  speedFill.style.width = `${(fraction * 100).toFixed(2)}%`;
+  if (speedFill.classList.contains('is-empty') !== empty) {
+    speedFill.classList.toggle('is-empty', empty);
+  }
 
   for (const mark of speedMarks) {
     const lit = speedKmh + 0.35 >= mark.value;
@@ -969,10 +1036,14 @@ function render(snapshot: TrackerSnapshot, signal: UiSignal): void {
 
   const speedLive = signal === 'good' || signal === 'stale';
   setText(
-    speedOrbValue,
+    speedValue,
     signal === 'acquiring' || signal === 'lost' || signal === 'error'
       ? '—'
       : String(Math.max(0, Math.round(displaySpeed))),
+  );
+  speedValue.classList.toggle(
+    'is-three',
+    signal !== 'acquiring' && signal !== 'lost' && signal !== 'error' && displaySpeed >= 100,
   );
 
   const pace = speedLive ? formatPace(displaySpeed) : formatPace(0);
@@ -1024,6 +1095,8 @@ function frame(now: number): void {
    -------------------------------------------------------------------------- */
 
 buildSpeedScale();
+updateDateBar();
+window.setInterval(updateDateBar, 30000);
 applyThemeUI(currentTheme);
 
 const liveMap = new LiveMap({

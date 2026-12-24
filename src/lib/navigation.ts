@@ -152,6 +152,282 @@ export async function searchPlaces(
   return places.slice(0, options.limit ?? 6);
 }
 
+const SHORT_MAP_HOSTS = new Set(['maps.app.goo.gl', 'goo.gl', 'g.co']);
+const MAP_LINK_READER = 'https://r.jina.ai/';
+
+interface MapLinkInfo {
+  url: string;
+  short: boolean;
+  name: string;
+  lat: number | null;
+  lon: number | null;
+}
+
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+function cleanPlaceText(raw: string): string {
+  return safeDecode(raw.replace(/\+/g, ' ')).replace(/\s+/g, ' ').trim();
+}
+
+function validCoords(lat: number, lon: number): boolean {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lon) <= 180 &&
+    !(lat === 0 && lon === 0)
+  );
+}
+
+function coordinateFromValue(value: string): [number, number] | null {
+  const text = safeDecode(value.replace(/\+/g, ' '));
+  const match = text.match(/(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)/);
+  if (!match) return null;
+  const lat = Number(match[1]);
+  const lon = Number(match[2]);
+  return validCoords(lat, lon) ? [lat, lon] : null;
+}
+
+function trimUrlTail(raw: string): string {
+  let value = raw.replace(/[.,;:]+$/g, '');
+  while (
+    value.endsWith(')') &&
+    value.split('(').length < value.split(')').length
+  ) {
+    value = value.slice(0, -1).replace(/[.,;:]+$/g, '');
+  }
+  return value;
+}
+
+function extractMapUrl(input: string): string | null {
+  const match = input.match(/https?:\/\/[^\s<>"']+/i);
+  if (match) return trimUrlTail(match[0]);
+  const bare = input
+    .trim()
+    .match(
+      /^(?:www\.)?(?:maps\.app\.goo\.gl|goo\.gl|g\.co|maps\.google\.[a-z.]+|(?:www\.)?google\.[a-z.]+\/maps|maps\.apple\.com)\S*$/i,
+    );
+  return bare ? `https://${trimUrlTail(bare[0])}` : null;
+}
+
+function isMapHost(url: URL): boolean {
+  const host = url.hostname.toLowerCase().replace(/^www\./, '');
+  if (host === 'maps.apple.com') return true;
+  if (SHORT_MAP_HOSTS.has(host)) return true;
+  if (host === 'maps.google.com' || host.startsWith('maps.google.')) return true;
+  if (/^google\.[a-z.]+$/.test(host)) {
+    return url.pathname.startsWith('/maps');
+  }
+  return false;
+}
+
+function readMapLink(input: string): MapLinkInfo | null {
+  const raw = extractMapUrl(input);
+  if (!raw) return null;
+
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (!isMapHost(url)) return null;
+
+  const host = url.hostname.toLowerCase().replace(/^www\./, '');
+  if (SHORT_MAP_HOSTS.has(host)) {
+    return { url: url.href, short: true, name: '', lat: null, lon: null };
+  }
+
+  const href = safeDecode(url.href);
+  const path = safeDecode(url.pathname);
+  let latLon: [number, number] | null = null;
+
+  // Google Maps place data: !3d<lat>!4d<lng> is the pin itself (more exact
+  // than the @<lat>,<lng> camera centre that precedes it in the URL).
+  const marker = href.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  if (marker) {
+    const lat = Number(marker[1]);
+    const lon = Number(marker[2]);
+    if (validCoords(lat, lon)) latLon = [lat, lon];
+  }
+  if (!latLon) {
+    const at = href.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+    if (at) {
+      const lat = Number(at[1]);
+      const lon = Number(at[2]);
+      if (validCoords(lat, lon)) latLon = [lat, lon];
+    }
+  }
+  if (!latLon) {
+    for (const key of ['q', 'query', 'll', 'center', 'destination', 'daddr', 'sll', 'saddr']) {
+      const value = url.searchParams.get(key);
+      if (!value) continue;
+      const pair = coordinateFromValue(value);
+      if (pair) {
+        latLon = pair;
+        break;
+      }
+    }
+  }
+
+  let name = '';
+  const placeMatch = path.match(/\/maps\/place\/([^/]+)/);
+  if (placeMatch) {
+    const candidate = cleanPlaceText(placeMatch[1]);
+    if (candidate && !/^@?-?\d/.test(candidate)) name = candidate;
+  }
+  if (!name) {
+    const searchMatch = path.match(/\/maps\/search\/([^/]+)/);
+    if (searchMatch) {
+      const candidate = cleanPlaceText(searchMatch[1]);
+      if (candidate && !coordinateFromValue(candidate)) name = candidate;
+    }
+  }
+  if (!name) {
+    for (const key of ['q', 'query', 'destination', 'daddr']) {
+      const value = url.searchParams.get(key);
+      if (!value) continue;
+      const text = cleanPlaceText(value);
+      const stripped = text
+        .replace(/^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*/, '')
+        .replace(/^\((.*)\)$/, '$1')
+        .trim();
+      if (stripped && !/^-?\d/.test(stripped)) {
+        name = stripped;
+        break;
+      }
+    }
+  }
+
+  return {
+    url: url.href,
+    short: false,
+    name,
+    lat: latLon?.[0] ?? null,
+    lon: latLon?.[1] ?? null,
+  };
+}
+
+/** True if the typed text contains a Google Maps / Apple Maps link. */
+export function isMapLink(input: string): boolean {
+  return readMapLink(input) !== null;
+}
+
+/**
+ * Parse coordinates and a place name out of a full Google Maps (or Apple
+ * Maps) URL. No network request is made. Short links return null.
+ */
+export function parseMapLink(input: string, fallbackName = ''): PlaceResult | null {
+  const info = readMapLink(input);
+  if (!info || info.short || info.lat === null || info.lon === null) return null;
+  if (!validCoords(info.lat, info.lon)) return null;
+
+  const lat = Number(info.lat.toFixed(6));
+  const lon = Number(info.lon.toFixed(6));
+  const name = info.name || fallbackName.trim() || 'Shared location';
+  const mapsLabel = /apple\.com/i.test(info.url) ? 'Apple Maps link' : 'Google Maps link';
+  return {
+    id: `map-link:${lat.toFixed(5)},${lon.toFixed(5)}`,
+    name,
+    detail: `${lat.toFixed(5)}, ${lon.toFixed(5)} · ${mapsLabel}`,
+    lat,
+    lon,
+  };
+}
+
+async function expandShortMapLink(
+  url: string,
+  signal?: AbortSignal,
+): Promise<{ url: string; title: string }> {
+  // Google's short-link hosts send no CORS headers, so browsers cannot follow
+  // the redirect directly. The Jina reader resolves it server-side and returns
+  // the final URL as plain text with CORS enabled.
+  const response = await fetch(`${MAP_LINK_READER}${url}`, {
+    signal,
+    credentials: 'omit',
+    headers: { Accept: 'text/plain' },
+  });
+  if (!response.ok) throw new Error(`Link expansion failed (${response.status})`);
+
+  const text = await response.text();
+  const titleMatch = text.match(/^#{1,2}\s+(.+)$/m);
+  const title = titleMatch ? titleMatch[1].trim() : '';
+  const finalMatch = text.match(/^Final URL:\s*(\S+)/im) ?? text.match(/^URL Source:\s*(\S+)/im);
+
+  if (finalMatch) {
+    const finalUrl = finalMatch[1].trim();
+    try {
+      const parsed = new URL(finalUrl);
+      const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+      if (!SHORT_MAP_HOSTS.has(host)) return { url: finalUrl, title };
+    } catch {
+      // Fall through to searching the body.
+    }
+  }
+
+  const bodyMatch = text.match(
+    /https?:\/\/[^\s)]*google\.[^\s)]*\/maps\/(?:place|search|dir)\/[^\s)]+/i,
+  );
+  if (bodyMatch) return { url: bodyMatch[0], title };
+  return { url, title };
+}
+
+function withViaLink(place: PlaceResult): PlaceResult {
+  return {
+    ...place,
+    id: `map-link:${place.id}`,
+    detail: place.detail ? `${place.detail} · Via Maps link` : 'Via Maps link',
+  };
+}
+
+/**
+ * Turn pasted Google/Apple Maps text into a destination. Full URLs are read
+ * locally; short links (maps.app.goo.gl, goo.gl/maps, g.co) are expanded
+ * through the Jina reader. Text-only map links fall back to Nominatim.
+ */
+export async function resolveMapLink(
+  input: string,
+  options: { near?: LatLonPoint; signal?: AbortSignal } = {},
+): Promise<PlaceResult | null> {
+  const info = readMapLink(input);
+  if (!info) return null;
+
+  if (!info.short) {
+    const direct = parseMapLink(input);
+    if (direct) return direct;
+    if (info.name) {
+      const results = await searchPlaces(info.name, {
+        near: options.near,
+        signal: options.signal,
+        limit: 1,
+      });
+      if (results[0]) return withViaLink(results[0]);
+    }
+    return null;
+  }
+
+  const expanded = await expandShortMapLink(info.url, options.signal);
+  const parsed = parseMapLink(expanded.url, expanded.title);
+  if (parsed) return parsed;
+
+  const expandedInfo = readMapLink(expanded.url);
+  if (expandedInfo?.name) {
+    const results = await searchPlaces(expandedInfo.name, {
+      near: options.near,
+      signal: options.signal,
+      limit: 1,
+    });
+    if (results[0]) return withViaLink(results[0]);
+  }
+  return null;
+}
+
 const DIRECTION_WORDS: Record<string, string> = {
   left: 'left',
   right: 'right',

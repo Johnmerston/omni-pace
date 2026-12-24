@@ -10,7 +10,7 @@
     <meta name="color-scheme" content="dark light" />
     <meta
       name="description"
-      content="Omni Pace turns your phone into a cockpit-style GPS speedometer with pace, an analog watch, live navigation map and four themes."
+      content="Omni Pace turns your phone into a cockpit-style GPS speedometer with pace, a date bar, an analog clock, Google Maps link search, live navigation map and four themes."
     />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -42,7 +42,6 @@
           <div class="speed-bar-top">
             <div class="speed-brand">
               <span class="speed-word">SPEEDOMETER</span>
-              <span class="speed-unit">KM/H</span>
             </div>
             <div class="gps-inline" aria-live="polite">
               <i class="gps-dot" aria-hidden="true"></i>
@@ -69,25 +68,36 @@
           </div>
 
           <div class="speed-track" id="speedTrack">
-            <div class="speed-rail" aria-hidden="true"></div>
-            <div class="speed-fill" id="speedFill" aria-hidden="true"></div>
-            <div class="speed-orb" id="speedOrb" aria-hidden="true">
-              <span id="speedOrbValue">0</span>
+            <div class="speed-readout" aria-hidden="true">
+              <span class="speed-readout-unit">KM/H</span>
+              <span class="speed-number" id="speedValue">0</span>
             </div>
-            <div class="speed-scale" id="speedScale" aria-hidden="true"></div>
+            <div class="speed-meter">
+              <div class="speed-rail" aria-hidden="true">
+                <div class="speed-fill is-empty" id="speedFill"></div>
+              </div>
+              <div class="speed-scale" id="speedScale" aria-hidden="true"></div>
+            </div>
           </div>
         </header>
 
         <!-- PACE + WATCH + MAP -->
         <main class="deck">
-          <section class="left-panel" aria-label="Pace and analog clock">
-            <section class="pace-card" aria-label="Pace: time per kilometre">
-              <div class="pace-head">
-                <span class="pace-name">PACE</span>
-                <span class="pace-unit" id="paceUnit">MIN / KM</span>
+          <section class="left-panel" aria-label="Pace, date and analog clock">
+            <div class="pace-stack">
+              <section class="pace-card" aria-label="Pace: time per kilometre">
+                <div class="pace-head">
+                  <span class="pace-name">PACE</span>
+                  <span class="pace-unit" id="paceUnit">MIN / KM</span>
+                </div>
+                <div class="pace-value" id="paceValue">—</div>
+              </section>
+              <div class="date-bar" role="group" aria-label="Today's date">
+                <span class="date-day" id="dateDay">—</span>
+                <span class="date-dot" aria-hidden="true">·</span>
+                <span class="date-text" id="dateText">—</span>
               </div>
-              <div class="pace-value" id="paceValue">—</div>
-            </section>
+            </div>
 
             <section class="clock-stage" aria-label="Analog clock">
               <div class="watch" id="watch" role="img" aria-label="Analog clock"></div>
@@ -163,7 +173,7 @@
                     class="search-input"
                     type="search"
                     name="destination"
-                    placeholder="Search destination"
+                    placeholder="Place, address or Maps link"
                     aria-label="Search destination"
                     enterkeyhint="search"
                     autocomplete="off"
@@ -184,10 +194,12 @@
                 </div>
               </form>
               <div class="search-status" id="placeStatus" role="status" aria-live="polite">
-                Type a place or address.
+                Type a place or address, or paste a Google Maps link.
               </div>
               <ul class="search-results" id="placeResults" role="listbox" aria-label="Search results"></ul>
-              <div class="search-credit">Search by OpenStreetMap Nominatim</div>
+              <div class="search-credit">
+                Search by OpenStreetMap Nominatim · Google links via r.jina.ai
+              </div>
             </div>
 
             <div class="nav-banner" id="navBanner" hidden>

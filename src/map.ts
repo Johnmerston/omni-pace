@@ -76,6 +76,17 @@ function routeFeature(route: NavigationRoute): Feature<LineString> {
   };
 }
 
+function vehicleMarkerMarkup(): string {
+  return `
+    <span class="vehicle-marker-ring"></span>
+    <span class="vehicle-marker-body">
+      <svg viewBox="0 0 24 24" focusable="false">
+        <path d="M12 2.4 20.2 20.7 12 16.4 3.8 20.7Z" />
+      </svg>
+    </span>
+  `;
+}
+
 /**
  * Live vector map for the right-hand panel.
  *
@@ -94,6 +105,8 @@ export class LiveMap {
   private map: MlMap | null = null;
   private marker: MlMarker | null = null;
   private destMarker: MlMarker | null = null;
+  private centerMarker: HTMLElement | null = null;
+  private centerMarkerBody: HTMLElement | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private loadTimer: number | null = null;
   private baseStyle: StyleSpecification | null = null;
@@ -120,6 +133,7 @@ export class LiveMap {
     this.options = options;
     this.reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     options.recenterButton.addEventListener('click', () => this.recenter());
+    this.ensureCenterMarker();
     void this.boot();
   }
 
@@ -192,6 +206,7 @@ export class LiveMap {
     this.marker?.remove();
     this.marker = null;
     this.setFollow(true);
+    this.syncVehicleMarkers();
 
     if (this.map && this.ready) {
       const duration = this.reduceMotion ? 0 : 750;
@@ -224,10 +239,13 @@ export class LiveMap {
     this.resizeObserver?.disconnect();
     this.marker?.remove();
     this.destMarker?.remove();
+    this.centerMarker?.remove();
     this.map?.remove();
     this.map = null;
     this.marker = null;
     this.destMarker = null;
+    this.centerMarker = null;
+    this.centerMarkerBody = null;
   }
 
   getMode(): MapMode {
@@ -349,7 +367,37 @@ export class LiveMap {
   private setFollow(following: boolean): void {
     if (this.follow === following) return;
     this.follow = following;
+    this.syncVehicleMarkers();
     this.options.onFollowChange(following);
+  }
+
+  /**
+   * While following, the arrow stays pinned to the screen centre and the map
+   * moves beneath it. When the user drags the map (follow paused) the arrow
+   * drops to the vehicle's true geographic position so it moves with the map.
+   */
+  private ensureCenterMarker(): void {
+    if (this.centerMarker) return;
+    const host = this.options.container.parentElement ?? this.options.container;
+    const wrap = document.createElement('div');
+    wrap.className = 'vehicle-center';
+    wrap.hidden = true;
+    wrap.setAttribute('aria-hidden', 'true');
+    wrap.innerHTML = `<div class="vehicle-marker">${vehicleMarkerMarkup()}</div>`;
+    host.appendChild(wrap);
+    this.centerMarker = wrap;
+    this.centerMarkerBody = wrap.querySelector<HTMLElement>('.vehicle-marker');
+  }
+
+  private syncVehicleMarkers(): void {
+    const hasPosition = this.hadPosition && this.latest.lat !== null && this.latest.lon !== null;
+    const showCenter = this.follow && hasPosition;
+    if (this.centerMarker) this.centerMarker.hidden = !showCenter;
+    if (this.centerMarkerBody) {
+      this.centerMarkerBody.style.transform = `rotate(${this.markerHeading}deg)`;
+    }
+    const markerElement = this.marker?.getElement();
+    if (markerElement) markerElement.style.display = showCenter ? 'none' : '';
   }
 
   private pauseFollow(): void {
@@ -406,6 +454,7 @@ export class LiveMap {
       this.hadPosition = false;
       this.marker?.remove();
       this.marker = null;
+      this.syncVehicleMarkers();
       return;
     }
 
@@ -419,6 +468,7 @@ export class LiveMap {
     this.marker?.setLngLat([lon, lat]);
     if (heading !== null) this.markerHeading = heading;
     this.marker?.setRotation(this.markerHeading);
+    this.syncVehicleMarkers();
 
     if (signal !== 'good') return;
 
@@ -459,14 +509,7 @@ export class LiveMap {
     const element = document.createElement('div');
     element.className = 'vehicle-marker';
     element.setAttribute('aria-hidden', 'true');
-    element.innerHTML = `
-      <span class="vehicle-marker-ring"></span>
-      <span class="vehicle-marker-body">
-        <svg viewBox="0 0 24 24" focusable="false">
-          <path d="M12 2.4 20.2 20.7 12 16.4 3.8 20.7Z" />
-        </svg>
-      </span>
-    `;
+    element.innerHTML = vehicleMarkerMarkup();
 
     this.marker = new this.mod.Marker({
       element,

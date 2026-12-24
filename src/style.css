@@ -867,15 +867,15 @@ svg {
    ========================================================================== */
 
 .speed-bar {
-  --track-left: 42px;
-  --track-right: 106px;
-  --track-top: 24px;
-  --track-bottom: 0px;
+  --track-left: 22px;
+  --track-right: 112px;
+  --track-top: 27px;
+  --track-bottom: 7px;
   position: relative;
   flex: none;
-  height: 84px;
+  height: 100px;
   border: 1px solid var(--bar-border);
-  border-radius: 28px;
+  border-radius: 30px;
   background: linear-gradient(180deg, var(--bar-bg-1) 0%, var(--bar-bg-2) 100%);
   box-shadow: var(--bar-shadow);
   overflow: hidden;
@@ -889,7 +889,7 @@ svg {
   right: 30px;
   left: 30px;
   height: 40%;
-  border-radius: 28px 28px 60% 60%;
+  border-radius: 30px 30px 60% 60%;
   background: linear-gradient(180deg, var(--bar-highlight), transparent);
   opacity: 0.8;
   pointer-events: none;
@@ -898,17 +898,15 @@ svg {
 .speed-bar::after {
   content: '';
   position: absolute;
-  top: 38%;
-  left: 0;
-  width: 34%;
-  height: 115%;
+  top: 34%;
+  left: 4%;
+  width: 38%;
+  height: 120%;
   border-radius: 50%;
   background: radial-gradient(ellipse at center, var(--bar-glow), transparent 68%);
-  opacity: 0.55;
+  opacity: 0.5;
   filter: blur(12px);
   pointer-events: none;
-  transform: translateX(var(--orb-glow-x, 0%));
-  transition: transform 0.25s linear;
 }
 
 .speed-bar-top {
@@ -920,8 +918,8 @@ svg {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 27px;
-  padding: 6px 106px 0 22px;
+  height: 26px;
+  padding: 7px 114px 0 24px;
   pointer-events: none;
 }
 
@@ -938,18 +936,9 @@ svg {
   font-size: 14px;
   font-weight: 700;
   line-height: 1;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.16em;
   color: var(--bar-title);
   text-transform: uppercase;
-}
-
-.speed-unit {
-  font-family: var(--font-mono);
-  font-size: 8.5px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.12em;
-  color: var(--bar-unit);
 }
 
 .gps-inline {
@@ -1155,7 +1144,7 @@ svg {
   background: currentColor;
 }
 
-/* horizontal glowing speed track */
+/* horizontal speedometer: large fixed readout + thick bar that grows with speed */
 .speed-track {
   position: absolute;
   top: var(--track-top);
@@ -1163,69 +1152,113 @@ svg {
   bottom: var(--track-bottom);
   left: var(--track-left);
   z-index: 3;
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.speed-readout {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  width: 118px;
+  gap: 2px;
+  line-height: 1;
+}
+
+.speed-readout-unit {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  color: var(--bar-unit);
+}
+
+.speed-number {
+  font-family: var(--font-display);
+  font-size: 58px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.84;
+  letter-spacing: 0.01em;
+  color: var(--bar-title);
+  text-shadow: 0 0 20px color-mix(in srgb, var(--rail-glow) 42%, transparent),
+    0 2px 0 rgba(0, 0, 0, 0.18);
+  white-space: nowrap;
+  transition: color 0.25s ease, opacity 0.25s ease;
+}
+
+.speed-number.is-three {
+  letter-spacing: 0;
+}
+
+.speed-meter {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
 }
 
 .speed-rail {
-  position: absolute;
-  top: 50%;
-  right: 0;
-  left: 0;
-  height: 4px;
-  margin-top: -2px;
+  position: relative;
+  width: 100%;
+  height: 18px;
   border-radius: 999px;
   background: var(--rail-bg);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.42), inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 0 0 1px color-mix(in srgb, var(--bar-border) 26%, transparent);
 }
 
 .speed-fill {
   position: absolute;
-  top: 50%;
+  top: 2px;
+  bottom: 2px;
   left: 0;
   width: 0%;
-  height: 4px;
-  margin-top: -2px;
+  max-width: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--rail-fill-1), var(--rail-fill-2));
-  box-shadow: 0 0 10px var(--rail-glow), 0 0 22px color-mix(in srgb, var(--rail-glow) 55%, transparent);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--rail-fill-1) 82%, transparent),
+    var(--rail-fill-1) 38%,
+    var(--rail-fill-2)
+  );
+  box-shadow: 0 0 12px var(--rail-glow), 0 0 26px color-mix(in srgb, var(--rail-glow) 60%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
   transition: opacity 0.25s ease;
+  will-change: width;
 }
 
-.speed-orb {
+.speed-fill.is-empty {
+  opacity: 0;
+}
+
+.speed-fill::after {
+  content: '';
   position: absolute;
   top: 50%;
-  left: 0%;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  min-width: 68px;
-  height: 36px;
-  padding: 0 12px 0 15px;
-  border: 1px solid var(--orb-border);
-  border-radius: 999px;
-  background: linear-gradient(180deg, var(--orb-bg-1) 0%, var(--orb-bg-2) 100%);
-  box-shadow: var(--orb-shadow);
-  color: var(--orb-ink);
-  transform: translate(-50%, -50%);
-  transition: opacity 0.25s ease, filter 0.25s ease;
-  will-change: left;
-}
-
-.speed-orb span {
-  font-family: var(--font-display);
-  font-size: 25px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  letter-spacing: 0.015em;
-  white-space: nowrap;
+  right: -1px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--rail-fill-2) 92%, white) 0%,
+    color-mix(in srgb, var(--rail-glow) 55%, transparent) 40%,
+    transparent 72%
+  );
+  transform: translate(34%, -50%);
+  pointer-events: none;
 }
 
 .speed-scale {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 13px;
+  position: relative;
+  height: 12px;
 }
 
 .speed-mark {
@@ -1261,9 +1294,9 @@ svg {
   text-shadow: 0 0 9px color-mix(in srgb, var(--bar-scale-lit) 55%, transparent);
 }
 
-.app[data-signal='stale'] .speed-orb,
-.app[data-signal='lost'] .speed-orb,
-.app[data-signal='error'] .speed-orb {
+.app[data-signal='stale'] .speed-readout,
+.app[data-signal='lost'] .speed-readout,
+.app[data-signal='error'] .speed-readout {
   opacity: 0.55;
 }
 
@@ -1290,7 +1323,7 @@ svg {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
   min-height: 0;
   padding: 8px;
   border: 1px solid var(--left-border);
@@ -1313,6 +1346,16 @@ svg {
   pointer-events: none;
 }
 
+.pace-stack {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+
 .pace-card {
   position: relative;
   z-index: 1;
@@ -1321,11 +1364,11 @@ svg {
   flex-direction: column;
   justify-content: center;
   width: calc(100% - 16px);
-  min-height: 76px;
+  min-height: 58px;
   margin-inline: auto;
-  padding: 8px 11px 9px;
+  padding: 6px 11px 7px;
   border: 1.5px solid var(--pace-border);
-  border-radius: 19px;
+  border-radius: 17px;
   background: linear-gradient(180deg, var(--pace-bg-1) 0%, var(--pace-bg-2) 100%);
   box-shadow: var(--pace-shadow);
   transition: opacity 0.25s ease, border-color 0.25s ease;
@@ -1341,7 +1384,7 @@ svg {
 
 .pace-name {
   font-family: var(--font-display);
-  font-size: 19px;
+  font-size: 16px;
   font-style: italic;
   font-weight: 800;
   line-height: 0.9;
@@ -1351,7 +1394,7 @@ svg {
 
 .pace-unit {
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 7.5px;
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.09em;
@@ -1360,9 +1403,9 @@ svg {
 }
 
 .pace-value {
-  margin-top: 2px;
+  margin-top: 1px;
   font-family: var(--font-display);
-  font-size: 38px;
+  font-size: 31px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 0.86;
@@ -1373,11 +1416,46 @@ svg {
 }
 
 .pace-value.size-md {
-  font-size: 34px;
+  font-size: 27px;
 }
 
 .pace-value.size-sm {
-  font-size: 28px;
+  font-size: 22px;
+}
+
+.date-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: calc(100% - 16px);
+  height: 26px;
+  margin-inline: auto;
+  padding: 0 10px;
+  border: 1px solid var(--pace-border);
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--pace-bg-1) 0%, var(--pace-bg-2) 100%);
+  box-shadow: var(--pace-shadow);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+
+.date-day {
+  color: var(--accent);
+}
+
+.date-dot {
+  color: var(--pace-unit);
+  opacity: 0.7;
+}
+
+.date-text {
+  color: var(--pace-label);
 }
 
 .pace-value.under-minute {
@@ -1821,6 +1899,15 @@ svg {
 }
 
 /* vehicle + destination markers */
+.vehicle-center {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
 .vehicle-marker {
   position: relative;
   width: 28px;
@@ -2403,9 +2490,10 @@ svg {
   }
 
   .speed-bar {
-    --track-top: 20px;
-    height: 70px;
-    border-radius: 22px;
+    --track-top: 24px;
+    --track-bottom: 4px;
+    height: 82px;
+    border-radius: 24px;
   }
 
   .speed-bar-top {
@@ -2418,7 +2506,6 @@ svg {
     font-size: 12px;
   }
 
-  .speed-unit,
   .gps-inline {
     font-size: 7.5px;
   }
@@ -2445,22 +2532,42 @@ svg {
   }
 
   .speed-bar {
-    --track-left: 34px;
+    --track-left: 16px;
     --track-right: 94px;
   }
 
-  .speed-orb {
-    min-width: 58px;
-    height: 30px;
-    padding: 0 10px 0 12px;
+  .speed-track {
+    gap: 12px;
   }
 
-  .speed-orb span {
-    font-size: 21px;
+  .speed-readout {
+    width: 96px;
+    gap: 1px;
+  }
+
+  .speed-readout-unit {
+    font-size: 7px;
+  }
+
+  .speed-number {
+    font-size: 44px;
+  }
+
+  .speed-meter {
+    gap: 4px;
+  }
+
+  .speed-rail {
+    height: 16px;
+  }
+
+  .speed-fill::after {
+    width: 20px;
+    height: 20px;
   }
 
   .speed-scale {
-    height: 11px;
+    height: 10px;
   }
 
   .speed-mark {
@@ -2483,30 +2590,41 @@ svg {
     border-radius: 21px;
   }
 
+  .pace-stack {
+    gap: 4px;
+  }
+
   .pace-card {
-    min-height: 60px;
-    padding: 6px 9px 7px;
-    border-radius: 15px;
+    min-height: 50px;
+    padding: 5px 9px 6px;
+    border-radius: 14px;
   }
 
   .pace-name {
-    font-size: 16px;
+    font-size: 14px;
   }
 
   .pace-unit {
-    font-size: 7px;
+    font-size: 6.8px;
   }
 
   .pace-value {
-    font-size: 31px;
+    font-size: 26px;
   }
 
   .pace-value.size-md {
-    font-size: 28px;
+    font-size: 23px;
   }
 
   .pace-value.size-sm {
-    font-size: 23px;
+    font-size: 19px;
+  }
+
+  .date-bar {
+    height: 23px;
+    padding: 0 8px;
+    gap: 5px;
+    font-size: 8px;
   }
 
   .theme-btn {
@@ -2689,13 +2807,25 @@ svg {
     height: 36px;
   }
 
-  .speed-orb {
-    height: 32px;
-    min-width: 62px;
+  .speed-track {
+    gap: 12px;
   }
 
-  .speed-orb span {
-    font-size: 22px;
+  .speed-readout {
+    width: 104px;
+    gap: 2px;
+  }
+
+  .speed-number {
+    font-size: 50px;
+  }
+
+  .speed-meter {
+    gap: 5px;
+  }
+
+  .speed-rail {
+    height: 18px;
   }
 
   .speed-scale {
@@ -2749,35 +2879,50 @@ svg {
     border-radius: 24px;
   }
 
+  .pace-stack {
+    height: 100%;
+    justify-content: center;
+    gap: 10px;
+  }
+
   .pace-card {
     width: 100%;
-    height: 100%;
+    height: auto;
     min-height: 0;
     margin: 0;
     justify-content: center;
-    padding: 12px 13px;
+    padding: 12px 13px 13px;
     border-radius: 18px;
   }
 
   .pace-name {
-    font-size: 24px;
+    font-size: 21px;
   }
 
   .pace-unit {
-    font-size: 8.5px;
+    font-size: 8px;
   }
 
   .pace-value {
-    margin-top: 8px;
-    font-size: 60px;
-  }
-
-  .pace-value.size-md {
+    margin-top: 5px;
     font-size: 52px;
   }
 
+  .pace-value.size-md {
+    font-size: 45px;
+  }
+
   .pace-value.size-sm {
-    font-size: 40px;
+    font-size: 36px;
+  }
+
+  .date-bar {
+    width: 100%;
+    height: 32px;
+    margin: 0;
+    padding: 0 10px;
+    gap: 7px;
+    font-size: 10px;
   }
 
   .clock-stage {
