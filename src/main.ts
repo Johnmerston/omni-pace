@@ -641,7 +641,7 @@ async function triggerReroute(state: NavState): Promise<void> {
     state.rerouting = false;
     state.arrived = false;
     state.lastProgress = null;
-    liveMap.showRoute(route);
+    liveMap.showRoute(route, { follow: false, camera: false });
   } catch {
     if (nav !== state || state.controller !== controller) return;
     state.rerouting = false;

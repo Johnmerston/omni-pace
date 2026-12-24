@@ -154,17 +154,24 @@ export class LiveMap {
     if (this.ready && !this.destroyed) this.applyPosition();
   }
 
-  /** Draw a route and show its destination pin. Camera starts following. */
-  showRoute(route: NavigationRoute): void {
+  /**
+   * Draw a route and show its destination pin. By default the camera starts
+   * following; pass `follow: false` / `camera: false` for a silent reroute
+   * that updates the line without stealing a map the user has panned.
+   */
+  showRoute(route: NavigationRoute, options: { follow?: boolean; camera?: boolean } = {}): void {
     this.route = route;
-    this.setFollow(true);
-    this.needsInitialView = false;
+    const camera = options.camera !== false;
+    if (options.follow !== false) this.setFollow(true);
+    if (camera) this.needsInitialView = false;
 
     const map = this.map;
     if (!map || !this.ready) return;
 
     this.ensureDestinationMarker(route.destination);
     this.ensureNavLayers();
+
+    if (!camera) return;
 
     const { lat, lon } = this.latest;
     if (lat !== null && lon !== null) {
