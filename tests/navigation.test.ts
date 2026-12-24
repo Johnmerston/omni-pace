@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   formatRouteDistance,
   instructionFor,
   isMapLink,
   parseMapLink,
+  resolveMapLink,
   routeProgress,
   turnArrowAngle,
   type NavigationRoute,
@@ -183,6 +184,37 @@ describe('map links', () => {
 
   it('does not try to parse coordinates out of a short link', () => {
     expect(parseMapLink('https://maps.app.goo.gl/7AmXBtULq5hsGDAB9')).toBeNull();
+  });
+
+  it('resolves a short link whose final URL has only a text query (CSI Christ Church)', async () => {
+    const readerBody = `Title: Google Maps
+
+URL Source: https://maps.app.goo.gl/5MbwLSF1QaGHQMV67?g_st=ic
+
+Final URL: https://maps.google.com?q=CSI+Christ+Church,+9th+St,+Tatabad,+Coimbatore,+Tamil+Nadu+641012&ftid=0x3ba858563cf7840b:0x9f3eb790c0e71c8d&entry=gps
+
+![Image 6](https://www.google.com/maps/vt/pb=!1m4!1m3!1i17!2i93557!3i61497!2m3!1e0!2sm!3i807575558!2m2!1e2!2sspotlit!3m8!2sen!3sus!5e1105!12m4!1e68!2m2!1sset!2sRoadmap!27m16!299174093m15!14m14!1m8!1m2!1y4298782971738424331!2y11474810732926147725!2s%2Fg%2F1v4prf8x!4m2!1x110209753!2x769652367!15sgcid%3Aprotestant_church)
+
+# CSI Christ Church
+
+9th St, Tatabad, Coimbatore, Tamil Nadu 641012, India
+`;
+    const fetchMock = vi.fn(async (_input: string | URL | Request) => new Response(readerBody, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const place = await resolveMapLink('https://maps.app.goo.gl/5MbwLSF1QaGHQMV67?g_st=ic');
+      expect(place).not.toBeNull();
+      expect(place?.name).toBe('CSI Christ Church');
+      expect(place?.lat).toBeCloseTo(11.0209753, 6);
+      expect(place?.lon).toBeCloseTo(76.9652367, 6);
+      expect(place?.detail).toContain('Google Maps link');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(String(fetchMock.mock.calls[0][0])).toContain(
+        'https://r.jina.ai/https://maps.app.goo.gl/5MbwLSF1QaGHQMV67?g_st=ic',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

@@ -38,7 +38,7 @@ Tracking only runs while the page is open and the screen stays on. Locking the p
 - **Map behaviour:** the camera follows your position, north-up. On the first fix it eases to your location while the arrow stays fixed at the centre; as new fixes arrive the map slides underneath the arrow instead of letting the arrow drift. Dragging the map pauses follow, reveals **RECENTER** and shows the arrow at its real map position until you recenter. The map itself stays clean: arrow, attribution, search key and, when searching or navigating, the panels you asked for.
 - **Search:** the round search button in the map's bottom-right corner opens the place finder. Search is explicit — press Enter or the arrow button (there is no type-ahead/autocomplete). It accepts free text (OpenStreetMap [Nominatim](https://nominatim.org/)) or a pasted **map link**:
   - Full Google Maps URLs (and Apple Maps `ll=` links) are read locally: coordinates come from `!3d/!4d`, `@lat,lng`, or query parameters such as `q=lat,lng`.
-  - Google Maps **short links** such as `https://maps.app.goo.gl/…` (also `goo.gl/maps`, `g.co`) are expanded to their final URL through the [Jina reader](https://r.jina.ai/), because Google's short-link hosts do not allow cross-origin redirects in the browser. For example paste `https://maps.app.goo.gl/7AmXBtULq5hsGDAB9` and it resolves to Kaniyur Toll Plaza.
+  - Google Maps **short links** such as `https://maps.app.goo.gl/…` (also `goo.gl/maps`, `g.co`, with or without `?g_st=…`) are expanded to their final URL through the [Jina reader](https://r.jina.ai/), because Google's short-link hosts do not allow cross-origin redirects in the browser. Coordinates are read from the resolved URL; when the resolved URL only carries a place name (e.g. `maps.google.com?q=CSI+Christ+Church,9th+St,…`), the map pin is read from the place page itself. For example `https://maps.app.goo.gl/7AmXBtULq5hsGDAB9` resolves to Kaniyur Toll Plaza and `https://maps.app.goo.gl/5MbwLSF1QaGHQMV67?g_st=ic` resolves to CSI Christ Church, Coimbatore.
   - Text-only map links fall back to a Nominatim lookup by the place name in the link.
   Selecting a place needs a live GPS position, so tap **START** first if you haven't.
 - **Routing:** selecting a result requests a driving route from your current position to that place using the public [OSRM](https://project-osrm.org/) demo server, then draws the route with a destination pin. The banner shows the next manoeuvre, distance to it, remaining distance, remaining time and ETA. Arrival is detected within 25 m of the destination; straying more than ~55 m off the route for a couple of fixes triggers an automatic reroute from your current position. **×** on the banner ends navigation; **STOP** also ends it.
@@ -157,7 +157,7 @@ src/lib/geo.ts              haversine, bearing, coordinate formatting
 src/lib/tracker.ts          speed smoothing, trip stats, staleness state machine
 src/lib/demo.ts             synthetic GPS feed for previews
 src/lib/mapStyle.ts         OpenFreeMap dark style -> 4 theme palettes (Titan default)
-tests/                      Vitest suites (44 tests)
+tests/                      Vitest suites (45 tests)
 scripts/generate-icons.mjs  vector app icon + PNG sizes
 SPEEDO.pptx                 layout reference deck
 ```

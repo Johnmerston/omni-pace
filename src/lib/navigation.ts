@@ -341,10 +341,36 @@ export function parseMapLink(input: string, fallbackName = ''): PlaceResult | nu
   };
 }
 
+interface MapLinkExpansion {
+  url: string;
+  title: string;
+  lat: number | null;
+  lon: number | null;
+}
+
+function coordsFromReaderText(text: string): [number, number] | null {
+  // Google Maps place pages embed the pin as scaled integers in tile URLs:
+  // !4m2!1x110209753!2x769652367 => 11.0209753, 76.9652367.
+  for (const match of text.matchAll(/!1x(-?\d+)!2x(-?\d+)/g)) {
+    const lat = Number(match[1]) / 1e7;
+    const lon = Number(match[2]) / 1e7;
+    if (validCoords(lat, lon)) return [lat, lon];
+  }
+  return null;
+}
+
+function readerTitle(text: string): string {
+  const heading = text.match(/^#\s+(.+)$/m)?.[1]?.trim();
+  if (heading && heading.toLowerCase() !== 'google maps') return heading;
+  const title = text.match(/^Title:\s*(.+)$/m)?.[1]?.trim();
+  if (title && title.toLowerCase() !== 'google maps' && !/^google maps/i.test(title)) return title;
+  return '';
+}
+
 async function expandShortMapLink(
   url: string,
   signal?: AbortSignal,
-): Promise<{ url: string; title: string }> {
+): Promise<MapLinkExpansion> {
   // Google's short-link hosts send no CORS headers, so browsers cannot follow
   // the redirect directly. The Jina reader resolves it server-side and returns
   // the final URL as plain text with CORS enabled.
@@ -356,26 +382,63 @@ async function expandShortMapLink(
   if (!response.ok) throw new Error(`Link expansion failed (${response.status})`);
 
   const text = await response.text();
-  const titleMatch = text.match(/^#{1,2}\s+(.+)$/m);
-  const title = titleMatch ? titleMatch[1].trim() : '';
-  const finalMatch = text.match(/^Final URL:\s*(\S+)/im) ?? text.match(/^URL Source:\s*(\S+)/im);
+  const title = readerTitle(text);
+  const coords = coordsFromReaderText(text);
+  const result: MapLinkExpansion = {
+    url,
+    title,
+    lat: coords?.[0] ?? null,
+    lon: coords?.[1] ?? null,
+  };
 
+  const finalMatch = text.match(/^Final URL:\s*(\S+)/im) ?? text.match(/^URL Source:\s*(\S+)/im);
   if (finalMatch) {
     const finalUrl = finalMatch[1].trim();
     try {
       const parsed = new URL(finalUrl);
       const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
-      if (!SHORT_MAP_HOSTS.has(host)) return { url: finalUrl, title };
+      if (!SHORT_MAP_HOSTS.has(host)) result.url = finalUrl;
     } catch {
       // Fall through to searching the body.
     }
   }
 
-  const bodyMatch = text.match(
-    /https?:\/\/[^\s)]*google\.[^\s)]*\/maps\/(?:place|search|dir)\/[^\s)]+/i,
-  );
-  if (bodyMatch) return { url: bodyMatch[0], title };
-  return { url, title };
+  if (result.url === url) {
+    const bodyMatch = text.match(
+      /https?:\/\/[^\s)]*google\.[^\s)]*\/maps\/(?:place|search|dir)\/[^\s)]+/i,
+    );
+    if (bodyMatch) result.url = bodyMatch[0];
+  }
+
+  return result;
+}
+
+function placeFromExpansion(
+  expanded: MapLinkExpansion,
+  venueLabel: string,
+): PlaceResult | null {
+  const parsed = parseMapLink(expanded.url, expanded.title);
+  if (parsed) {
+    const longQuery = expanded.url.includes('?q=') || expanded.url.includes('&q=');
+    const name =
+      expanded.title && longQuery && parsed.name.length > 42 ? expanded.title : parsed.name;
+    return { ...parsed, name };
+  }
+
+  const info = readMapLink(expanded.url);
+  if (expanded.lat !== null && expanded.lon !== null) {
+    const lat = Number(expanded.lat.toFixed(6));
+    const lon = Number(expanded.lon.toFixed(6));
+    const name = expanded.title || info?.name || 'Shared location';
+    return {
+      id: `map-link:${lat.toFixed(5)},${lon.toFixed(5)}`,
+      name,
+      detail: `${lat.toFixed(5)}, ${lon.toFixed(5)} · ${venueLabel}`,
+      lat,
+      lon,
+    };
+  }
+  return null;
 }
 
 function withViaLink(place: PlaceResult): PlaceResult {
@@ -398,11 +461,12 @@ export async function resolveMapLink(
   const info = readMapLink(input);
   if (!info) return null;
 
-  if (!info.short) {
-    const direct = parseMapLink(input);
-    if (direct) return direct;
-    if (info.name) {
-      const results = await searchPlaces(info.name, {
+  const trySearch = async (terms: (string | null | undefined)[]): Promise<PlaceResult | null> => {
+    const unique = [
+      ...new Set(terms.filter((term): term is string => !!term && term.trim().length > 1)),
+    ];
+    for (const term of unique) {
+      const results = await searchPlaces(term, {
         near: options.near,
         signal: options.signal,
         limit: 1,
@@ -410,22 +474,36 @@ export async function resolveMapLink(
       if (results[0]) return withViaLink(results[0]);
     }
     return null;
+  };
+
+  if (!info.short) {
+    const direct = parseMapLink(input);
+    if (direct) return direct;
+
+    // Text-only map links (e.g. maps.google.com?q=Place+Name&ftid=...) have no
+    // coordinates in the URL. Read the place page for its map pin first; if
+    // that fails, fall back to a Nominatim lookup by name.
+    let expanded: MapLinkExpansion | null = null;
+    if (/google\./i.test(info.url)) {
+      try {
+        expanded = await expandShortMapLink(info.url, options.signal);
+      } catch {
+        expanded = null;
+      }
+    }
+    if (expanded) {
+      const fromReader = placeFromExpansion(expanded, 'Google Maps link');
+      if (fromReader) return fromReader;
+    }
+    return trySearch([expanded?.title, expanded && readMapLink(expanded.url)?.name, info.name]);
   }
 
   const expanded = await expandShortMapLink(info.url, options.signal);
-  const parsed = parseMapLink(expanded.url, expanded.title);
-  if (parsed) return parsed;
+  const fromReader = placeFromExpansion(expanded, 'Google Maps link');
+  if (fromReader) return fromReader;
 
   const expandedInfo = readMapLink(expanded.url);
-  if (expandedInfo?.name) {
-    const results = await searchPlaces(expandedInfo.name, {
-      near: options.near,
-      signal: options.signal,
-      limit: 1,
-    });
-    if (results[0]) return withViaLink(results[0]);
-  }
-  return null;
+  return trySearch([expanded.title, expandedInfo?.name]);
 }
 
 const DIRECTION_WORDS: Record<string, string> = {
