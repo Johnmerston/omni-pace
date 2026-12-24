@@ -81,6 +81,10 @@ Formula: `pace (min/km) = 60 / speed (km/h)`. At standstill, or below 2.5 km/h, 
 - No fix for 4.5 s → **SIGNAL STALE** (last reading held and visibly dimmed). No fix for 9 s → **NO SIGNAL** (speed and pace drop to `—`/zero).
 - iOS/Android may pause geolocation when the page is in the background. Returning to the app resets staleness once new fixes arrive.
 
+## Design research
+
+Before the next visual redesign, the evidence base is collected in **[docs/research/digital-speedometer-design-research.md](docs/research/digital-speedometer-design-research.md)**: an illustrated study of digital speedometer form, space usage on rectangular phone displays, legibility, three-theme palette audit, reference displays and four wireframed layout directions. Its recommendation is to move the default landscape view from a circular dial to either a **twin speed/pace readout + full-height map** or a **wide ribbon arc + pace band**, keeping the current dial as an optional Classic mode.
+
 ## Stack
 
 - Vite 8 + TypeScript, no UI framework.
