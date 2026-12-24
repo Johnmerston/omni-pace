@@ -6,11 +6,11 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
     />
-    <meta name="theme-color" content="#040915" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#061127" />
+    <meta name="color-scheme" content="dark light" />
     <meta
       name="description"
-      content="Omni Pace turns your phone into a cockpit-style GPS speedometer: km/h on the outer ring, time per kilometre on the inside."
+      content="Omni Pace turns your phone into a cockpit-style GPS speedometer with pace, an analog watch, live navigation map and four themes."
     />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -19,322 +19,104 @@
     <script>
       (function () {
         try {
-          var allowed = ['crystal', 'clay', 'cream'];
+          var allowed = ['titan', 'crystal', 'clay', 'cream'];
           var param = new URLSearchParams(window.location.search).get('theme');
-          var stored = window.localStorage.getItem('omni-pace-theme');
-          var theme = allowed.indexOf(param) >= 0 ? param : allowed.indexOf(stored) >= 0 ? stored : 'crystal';
+          var stored = window.localStorage.getItem('omni-pace-theme-v2');
+          var theme = allowed.indexOf(param) >= 0 ? param : allowed.indexOf(stored) >= 0 ? stored : 'titan';
           document.documentElement.dataset.theme = theme;
         } catch (error) {}
       })();
     </script>
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-    <title>Omni Pace — GPS Speedometer</title>
+    <title>Omni Pace — Speedometer &amp; Navigation</title>
   </head>
   <body>
     <div class="app" id="app" data-signal="idle" data-quality="none" data-demo="false">
-      <div class="cockpit">
-        <!-- LEFT / DIAL -->
-        <section class="cluster" aria-label="Speedometer">
-          <header class="brand" aria-label="Omni Pace">
-            <span class="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 28 28" focusable="false">
-                <rect x="0.75" y="0.75" width="26.5" height="26.5" rx="7.5" />
-                <path d="M9.2 7.5h2.9l-2.4 13H6.8z" />
-                <path d="M14.4 7.5h2.9l-2.4 13h-2.9z" />
-                <path d="M19.6 7.5h2.9l-2.4 13h-2.9z" />
-              </svg>
-            </span>
-            <span class="brand-copy">
-              <span class="brand-name">OMNI <em>PACE</em></span>
-              <span class="brand-sub">3-CYL TELEMETRY · GPS</span>
-            </span>
-          </header>
-
-          <div class="rotate-hint" aria-hidden="true">
-            <svg viewBox="0 0 20 20" focusable="false">
-              <path
-                d="M4.3 6.2A6.5 6.5 0 0 1 16 7.3M15.7 3.5v3.8h-3.8M15.7 13.8A6.5 6.5 0 0 1 4 12.7M4.3 16.5v-3.8h3.8"
-              />
-            </svg>
-            <span>ROTATE FOR COCKPIT VIEW</span>
+      <div class="device">
+        <!-- TOP SPEEDOMETER BAR -->
+        <header class="speed-bar" id="speedBar" aria-label="Speedometer">
+          <div class="speed-bar-top">
+            <div class="speed-brand">
+              <span class="speed-word">SPEEDOMETER</span>
+              <span class="speed-unit">KM/H</span>
+            </div>
+            <div class="gps-inline" aria-live="polite">
+              <i class="gps-dot" aria-hidden="true"></i>
+              <span id="statusText">STANDBY</span>
+            </div>
+            <button
+              class="trip-strip"
+              id="resetBtn"
+              type="button"
+              aria-label="Reset trip"
+              title="Trip · tap to reset"
+              disabled
+            >
+              <span class="trip"><b>DIST</b><span id="statDistance">0.00</span><i>km</i></span>
+              <span class="trip"><b>TIME</b><span id="statTime">00:00</span></span>
+              <span class="trip"><b>AVG</b><span id="statAvg">0</span></span>
+              <span class="trip"><b>MAX</b><span id="statMax">0</span></span>
+              <span class="trip-reset-ic" aria-hidden="true">↺</span>
+            </button>
+            <button class="run-btn" id="startBtn" type="button" aria-label="Start tracking" aria-pressed="false">
+              <span class="run-icon" aria-hidden="true"></span>
+              <span id="startLabel">START</span>
+            </button>
           </div>
 
-          <button class="theme-btn" id="themeBtn" type="button" title="Switch theme (T)">
-            <span class="theme-btn-icon" aria-hidden="true">
-              <svg viewBox="0 0 20 20" focusable="false">
-                <circle cx="6.8" cy="10" r="4.4" />
-                <circle cx="10.1" cy="8" r="4.4" />
-                <circle cx="12.8" cy="10.8" r="4.4" />
-              </svg>
-            </span>
-            <span class="theme-btn-copy">
-              <span class="theme-btn-label">THEME</span>
-              <span class="theme-btn-name" id="themeName">CRYSTAL NIGHT</span>
-            </span>
-            <span class="theme-dots" id="themeDots" aria-hidden="true">
-              <i class="theme-dot theme-dot-crystal"></i>
-              <i class="theme-dot theme-dot-clay"></i>
-              <i class="theme-dot theme-dot-cream"></i>
-            </span>
+          <div class="speed-track" id="speedTrack">
+            <div class="speed-rail" aria-hidden="true"></div>
+            <div class="speed-fill" id="speedFill" aria-hidden="true"></div>
+            <div class="speed-orb" id="speedOrb" aria-hidden="true">
+              <span id="speedOrbValue">0</span>
+            </div>
+            <div class="speed-scale" id="speedScale" aria-hidden="true"></div>
+          </div>
+        </header>
+
+        <!-- PACE + WATCH + MAP -->
+        <main class="deck">
+          <section class="left-panel" aria-label="Pace and analog clock">
+            <section class="pace-card" aria-label="Pace: time per kilometre">
+              <div class="pace-head">
+                <span class="pace-name">PACE</span>
+                <span class="pace-unit" id="paceUnit">MIN / KM</span>
+              </div>
+              <div class="pace-value" id="paceValue">—</div>
+            </section>
+
+            <section class="clock-stage" aria-label="Analog clock">
+              <div class="watch" id="watch" role="img" aria-label="Analog clock"></div>
+            </section>
+          </section>
+
+          <button class="theme-btn" id="themeBtn" type="button" title="Change theme (T)">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <circle cx="9" cy="10" r="5.4" />
+              <circle cx="14.6" cy="9" r="5.4" />
+              <circle cx="12" cy="14.4" r="5.4" />
+            </svg>
+            <span>THEME</span>
           </button>
 
-          <div class="gauge" id="gauge">
-            <svg class="dial" viewBox="0 0 600 600" aria-hidden="true" focusable="false">
-              <defs>
-                <radialGradient id="dialBg" cx="50%" cy="40%" r="68%">
-                  <stop class="dial-bg-0" offset="0%" />
-                  <stop class="dial-bg-1" offset="46%" />
-                  <stop class="dial-bg-2" offset="100%" />
-                </radialGradient>
-                <radialGradient id="dialSheen" cx="30%" cy="14%" r="64%">
-                  <stop offset="0%" stop-color="#ffffff" stop-opacity=".13" />
-                  <stop offset="42%" stop-color="#ffffff" stop-opacity=".025" />
-                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
-                </radialGradient>
-                <linearGradient
-                  id="speedGrad"
-                  x1="120"
-                  y1="500"
-                  x2="530"
-                  y2="140"
-                  gradientUnits="userSpaceOnUse"
-                >
-                  <stop class="speed-stop-0" offset="0%" />
-                  <stop class="speed-stop-1" offset="42%" />
-                  <stop class="speed-stop-2" offset="78%" />
-                  <stop class="speed-stop-3" offset="100%" />
-                </linearGradient>
-                <linearGradient
-                  id="needleGrad"
-                  x1="300"
-                  y1="300"
-                  x2="558"
-                  y2="300"
-                  gradientUnits="userSpaceOnUse"
-                >
-                  <stop class="needle-stop-0" offset="0%" />
-                  <stop class="needle-stop-1" offset="55%" />
-                  <stop class="needle-stop-2" offset="100%" />
-                </linearGradient>
-                <linearGradient id="rimGrad" x1="80" y1="70" x2="520" y2="540" gradientUnits="userSpaceOnUse">
-                  <stop class="rim-stop-0" offset="0%" />
-                  <stop class="rim-stop-1" offset="38%" />
-                  <stop class="rim-stop-2" offset="100%" />
-                </linearGradient>
-                <filter id="needleGlow" x="-40%" y="-40%" width="180%" height="180%">
-                  <feDropShadow class="needle-shadow" dx="0" dy="0" stdDeviation="7" />
-                </filter>
-                <filter id="arcGlow" x="-20%" y="-20%" width="140%" height="140%">
-                  <feDropShadow class="arc-shadow" dx="0" dy="0" stdDeviation="4" />
-                </filter>
-              </defs>
-
-              <!-- dial body -->
-              <circle cx="300" cy="300" r="294" fill="url(#dialBg)" />
-              <circle cx="300" cy="300" r="293" fill="url(#dialSheen)" />
-              <circle cx="300" cy="300" r="285" fill="none" stroke="url(#rimGrad)" stroke-width="1.4" />
-              <circle cx="300" cy="300" r="276" fill="none" stroke="rgba(255,255,255,.055)" stroke-width="1" />
-              <circle cx="300" cy="300" r="238" fill="none" stroke="rgba(255,255,255,.045)" stroke-width="1" />
-
-              <!-- speed arc -->
-              <path id="speedTrack" class="speed-track" />
-              <path id="speedArc" class="speed-arc" filter="url(#arcGlow)" />
-
-              <!-- ticks + labels are generated in TypeScript -->
-              <g id="ticks"></g>
-
-              <!-- needle sits below labels so numerals stay crisp -->
-              <g id="needle" filter="url(#needleGlow)">
-                <path
-                  d="M 300 292.5 L 462 294 L 560 300 L 462 306 L 300 307.5 Z"
-                  fill="url(#needleGrad)"
-                />
-                <circle class="needle-dot" cx="169" cy="300" r="5.2" />
-              </g>
-
-              <g id="labels"></g>
-            </svg>
-
-            <div class="pace-disc" aria-label="Pace, time per kilometre">
-              <div class="pace-kicker">
-                <span class="kicker-line" aria-hidden="true"></span>
-                <span>PACE</span>
-                <span class="kicker-line" aria-hidden="true"></span>
-              </div>
-              <div class="pace-value" id="paceValue" aria-live="off">—</div>
-              <div class="pace-unit" id="paceUnit">MIN / KM</div>
-              <div class="pace-note" id="paceNote">KM/H → TIME PER KM</div>
-            </div>
-
-            <div class="speed-pill" aria-label="Current speed">
-              <span class="speed-pill-value" id="speedValue">0</span>
-              <span class="speed-pill-unit">KM/H</span>
-            </div>
-          </div>
-        </section>
-
-        <!-- RIGHT / MAP + TRIP -->
-        <aside class="side">
-          <article class="map-card" id="mapCard" data-map="loading" aria-label="Live map with GPS position">
-            <svg class="map-art" viewBox="0 0 560 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-              <defs>
-                <linearGradient id="mapBg" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="#122427" />
-                  <stop offset="55%" stop-color="#0b191c" />
-                  <stop offset="100%" stop-color="#071013" />
-                </linearGradient>
-                <pattern id="mapGrid" width="28" height="28" patternUnits="userSpaceOnUse">
-                  <path d="M 28 0 H 0 V 28" fill="none" stroke="rgba(126,222,207,.085)" stroke-width=".8" />
-                </pattern>
-                <radialGradient id="mapVignette" cx="50%" cy="46%" r="74%">
-                  <stop offset="0%" stop-color="#020608" stop-opacity="0" />
-                  <stop offset="62%" stop-color="#020608" stop-opacity=".14" />
-                  <stop offset="100%" stop-color="#020608" stop-opacity=".78" />
-                </radialGradient>
-                <radialGradient id="mapFocusShade" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stop-color="#071012" stop-opacity=".62" />
-                  <stop offset="64%" stop-color="#071012" stop-opacity=".2" />
-                  <stop offset="100%" stop-color="#071012" stop-opacity="0" />
-                </radialGradient>
-                <linearGradient id="waterGrad" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stop-color="#12363d" stop-opacity=".25" />
-                  <stop offset="45%" stop-color="#174650" stop-opacity=".82" />
-                  <stop offset="100%" stop-color="#0e3037" stop-opacity=".35" />
-                </linearGradient>
-              </defs>
-
-              <rect width="560" height="340" fill="url(#mapBg)" />
-              <rect width="560" height="340" fill="url(#mapGrid)" />
-
-              <!-- abstract city blocks -->
-              <g transform="rotate(-9 280 170)" fill="rgba(126,222,207,.045)" stroke="rgba(126,222,207,.075)" stroke-width=".7">
-                <rect x="18" y="22" width="48" height="30" rx="2.5" />
-                <rect x="76" y="18" width="34" height="46" rx="2.5" />
-                <rect x="18" y="62" width="30" height="52" rx="2.5" />
-                <rect x="58" y="74" width="46" height="28" rx="2.5" />
-                <rect x="168" y="26" width="58" height="38" rx="2.5" />
-                <rect x="236" y="30" width="36" height="58" rx="2.5" />
-                <rect x="282" y="38" width="66" height="28" rx="2.5" />
-                <rect x="358" y="20" width="42" height="52" rx="2.5" />
-                <rect x="410" y="32" width="68" height="34" rx="2.5" />
-                <rect x="488" y="24" width="44" height="58" rx="2.5" />
-                <rect x="172" y="88" width="36" height="46" rx="2.5" />
-                <rect x="296" y="82" width="48" height="34" rx="2.5" />
-                <rect x="356" y="88" width="30" height="44" rx="2.5" />
-                <rect x="422" y="84" width="56" height="32" rx="2.5" />
-                <rect x="40" y="196" width="66" height="34" rx="2.5" />
-                <rect x="118" y="188" width="38" height="54" rx="2.5" />
-                <rect x="168" y="204" width="58" height="30" rx="2.5" />
-                <rect x="238" y="198" width="32" height="52" rx="2.5" />
-                <rect x="282" y="206" width="62" height="30" rx="2.5" />
-                <rect x="356" y="196" width="40" height="52" rx="2.5" />
-                <rect x="410" y="204" width="62" height="32" rx="2.5" />
-                <rect x="484" y="196" width="52" height="38" rx="2.5" />
-                <rect x="432" y="280" width="66" height="36" rx="2.5" />
-                <rect x="508" y="270" width="36" height="52" rx="2.5" />
-              </g>
-
-              <!-- river -->
-              <path
-                d="M -30 294 C 72 252 146 304 236 254 S 418 190 600 204"
-                fill="none"
-                stroke="url(#waterGrad)"
-                stroke-width="38"
-              />
-              <path
-                d="M -30 294 C 72 252 146 304 236 254 S 418 190 600 204"
-                fill="none"
-                stroke="rgba(126,222,207,.16)"
-                stroke-width="1"
-                stroke-dasharray="2 7"
-              />
-
-              <!-- contour rings -->
-              <g fill="none" stroke="rgba(126,222,207,.105)" stroke-width=".9">
-                <ellipse cx="424" cy="66" rx="112" ry="62" transform="rotate(-16 424 66)" />
-                <ellipse cx="424" cy="66" rx="88" ry="47" transform="rotate(-16 424 66)" />
-                <ellipse cx="424" cy="66" rx="64" ry="33" transform="rotate(-16 424 66)" />
-                <ellipse cx="48" cy="126" rx="80" ry="44" transform="rotate(22 48 126)" />
-                <ellipse cx="48" cy="126" rx="55" ry="29" transform="rotate(22 48 126)" />
-              </g>
-
-              <!-- minor streets -->
-              <g fill="none" stroke="rgba(154,200,196,.2)" stroke-linecap="round" stroke-width="1.1">
-                <path d="M -10 36 C 120 48 280 22 570 64" />
-                <path d="M -10 146 C 120 122 196 132 276 128 S 442 54 572 58" />
-                <path d="M 46 -10 C 58 86 42 184 82 232 S 132 302 144 352" />
-                <path d="M 318 -10 C 302 80 332 140 310 212 S 268 302 258 352" />
-                <path d="M 486 -10 C 462 92 492 170 468 250 S 404 320 398 352" />
-                <path d="M 196 154 C 224 178 228 214 246 238" />
-                <path d="M 338 148 C 360 136 392 138 412 120" />
-                <path d="M 62 170 C 100 178 124 170 148 144" />
-              </g>
-
-              <!-- main roads -->
-              <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M -30 96 C 90 100 150 154 258 166 S 438 170 600 100" stroke="#071012" stroke-width="18" />
-                <path d="M -30 96 C 90 100 150 154 258 166 S 438 170 600 100" stroke="#28484c" stroke-width="5.5" />
-                <path
-                  d="M -30 96 C 90 100 150 154 258 166 S 438 170 600 100"
-                  stroke="rgba(210,241,234,.55)"
-                  stroke-width="1"
-                  stroke-dasharray="1 9"
-                />
-
-                <path d="M 128 -20 C 148 82 118 170 176 236 S 250 312 288 370" stroke="#071012" stroke-width="15" />
-                <path d="M 128 -20 C 148 82 118 170 176 236 S 250 312 288 370" stroke="#234247" stroke-width="4.5" />
-                <path
-                  d="M 128 -20 C 148 82 118 170 176 236 S 250 312 288 370"
-                  stroke="rgba(210,241,234,.45)"
-                  stroke-width=".9"
-                  stroke-dasharray="1 9"
-                />
-
-                <path d="M 388 -30 C 362 82 448 158 610 230" stroke="#071012" stroke-width="14" />
-                <path d="M 388 -30 C 362 82 448 158 610 230" stroke="#27474a" stroke-width="4" />
-
-                <path d="M -20 228 C 84 208 196 232 278 198 S 420 118 580 140" stroke="#071012" stroke-width="11" />
-                <path d="M -20 228 C 84 208 196 232 278 198 S 420 118 580 140" stroke="#1f3c41" stroke-width="3.2" />
-
-                <path d="M 432 352 C 412 272 470 212 500 150 S 520 60 500 -20" stroke="#071012" stroke-width="10" />
-                <path d="M 432 352 C 412 272 470 212 500 150 S 520 60 500 -20" stroke="#1e3a3f" stroke-width="2.8" />
-              </g>
-
-              <circle cx="280" cy="168" r="128" fill="url(#mapFocusShade)" />
-              <rect width="560" height="340" fill="url(#mapVignette)" />
-            </svg>
-
+          <section class="map-card" id="mapCard" data-map="loading" aria-label="Live navigation map">
             <div class="map-fallback" aria-hidden="true">
-              <div class="map-focus" id="mapFocus">
-                <span class="radar-sweep"></span>
-                <span class="radar-ring ring-a"></span>
-                <span class="radar-ring ring-b"></span>
-                <span class="radar-ring ring-c"></span>
-                <span class="map-pin" id="mapPin">
-                  <svg viewBox="0 0 32 32" focusable="false">
-                    <path d="M16 3.2 26.3 27.4 16 21.8 5.7 27.4Z" />
-                  </svg>
-                </span>
-                <span class="map-crosshair"></span>
+              <div class="fallback-grid"></div>
+              <div class="fallback-pin">
+                <svg viewBox="0 0 24 24" focusable="false"><path d="M12 2.4 20.2 20.7 12 16.4 3.8 20.7Z" /></svg>
               </div>
               <div class="map-fallback-note" id="mapFallbackNote" hidden>
-                MAP TILES UNAVAILABLE · GPS STILL LIVE
+                MAP UNAVAILABLE · SPEED &amp; PACE STILL LIVE
               </div>
             </div>
 
-            <!-- real vector map (MapLibre) mounts here -->
             <div
               class="map-canvas"
               id="map"
               role="region"
-              aria-label="Interactive map showing your live GPS position"
+              aria-label="Interactive map. Search for a destination using the search button."
             ></div>
-
-            <div class="map-hint" id="mapHint" hidden>
-              <span class="map-hint-dot" aria-hidden="true"></span>
-              <span id="mapHintText">TAP START TO LOCATE</span>
-            </div>
 
             <button
               class="map-recenter"
@@ -345,106 +127,95 @@
               hidden
             >
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <circle cx="12" cy="12" r="5.5" />
-                <circle cx="12" cy="12" r="1.4" />
-                <path d="M12 2.5v3.2M12 18.3v3.2M2.5 12h3.2M18.3 12h3.2" />
+                <circle cx="12" cy="12" r="5.4" />
+                <circle cx="12" cy="12" r="1.35" />
+                <path d="M12 2.5v3.3M12 18.2v3.3M2.5 12h3.3M18.2 12h3.3" />
               </svg>
-              <span>RECENTER</span>
             </button>
 
-            <div class="map-north" id="mapNorth" aria-hidden="true" title="North">
-              <div class="north-dial" id="northDial">
-                <svg viewBox="0 0 32 32" focusable="false">
-                  <circle cx="16" cy="16" r="14" />
-                  <path class="north-tip" d="M16 5.2 20.2 16 16 14.1 11.8 16Z" />
-                  <path class="north-tail" d="M16 26.8 20.2 16 16 17.9 11.8 16Z" />
-                  <circle class="north-pin" cx="16" cy="16" r="1.5" />
+            <button
+              class="map-search-btn"
+              id="searchBtn"
+              type="button"
+              aria-label="Search destination"
+              aria-expanded="false"
+              aria-controls="searchPanel"
+              title="Search destination"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="10.8" cy="10.8" r="6.6" />
+                <path d="m16 16 5 5" />
+              </svg>
+            </button>
+
+            <div class="search-panel" id="searchPanel" hidden>
+              <form class="search-form" id="placeForm" role="search" autocomplete="off">
+                <div class="search-row">
+                  <svg class="search-row-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <circle cx="10.8" cy="10.8" r="6.6" />
+                    <path d="m16 16 5 5" />
+                  </svg>
+                  <input
+                    id="placeInput"
+                    class="search-input"
+                    type="search"
+                    name="destination"
+                    placeholder="Search destination"
+                    aria-label="Search destination"
+                    enterkeyhint="search"
+                    autocomplete="off"
+                    autocapitalize="sentences"
+                    spellcheck="false"
+                    maxlength="120"
+                  />
+                  <button class="search-go" id="searchGo" type="submit" aria-label="Find place">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M5 12h13M13 6l6 6-6 6" />
+                    </svg>
+                  </button>
+                  <button class="search-close" id="searchClose" type="button" aria-label="Close search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M6 6l12 12M18 6 6 18" />
+                    </svg>
+                  </button>
+                </div>
+              </form>
+              <div class="search-status" id="placeStatus" role="status" aria-live="polite">
+                Type a place or address.
+              </div>
+              <ul class="search-results" id="placeResults" role="listbox" aria-label="Search results"></ul>
+              <div class="search-credit">Search by OpenStreetMap Nominatim</div>
+            </div>
+
+            <div class="nav-banner" id="navBanner" hidden>
+              <div class="nav-arrow" id="navArrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <path d="M12 3.1 20.2 20.8 12 16.5 3.8 20.8Z" />
                 </svg>
               </div>
-            </div>
-
-            <div class="map-head">
-              <div
-                class="map-tag"
-                id="mapTag"
-                title="Live vector map data from OpenFreeMap and OpenStreetMap contributors."
-              >
-                <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-                  <path d="M2 3.5 5.7 2l4.6 1.6L14 2v10.5L10.3 14l-4.6-1.6L2 14Z" />
-                  <path d="M5.7 2v10.4M10.3 3.6V14" />
-                </svg>
-                <span class="map-tag-main">MAP</span>
-                <span class="map-tag-sep">/</span>
-                <span class="map-tag-soft" id="mapModeLabel">LOADING</span>
+              <div class="nav-copy">
+                <div class="nav-instruction" id="navInstruction">Starting navigation…</div>
+                <div class="nav-meta" id="navMeta"></div>
               </div>
-              <div class="status-chip" id="statusChip" role="status" aria-live="polite">
-                <span class="status-dot" aria-hidden="true"></span>
-                <span id="statusText">STANDBY</span>
-              </div>
-            </div>
-
-            <div class="map-foot">
-              <div class="map-readout">
-                <div class="coords">
-                  <div class="coord">
-                    <span class="coord-label">LAT</span>
-                    <span class="coord-value" id="coordLat">--.-----°</span>
-                  </div>
-                  <div class="coord">
-                    <span class="coord-label">LON</span>
-                    <span class="coord-value" id="coordLon">--.-----°</span>
-                  </div>
-                </div>
-                <div class="heading">
-                  <span class="coord-label">HDG</span>
-                  <span class="coord-value" id="headingValue">---°</span>
-                </div>
-              </div>
-              <div class="map-attribution">
-                © <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a>
-                · © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a>
-                · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>
-              </div>
-            </div>
-          </article>
-
-          <section class="trip-panel" aria-label="Trip computer">
-            <dl class="stats">
-              <div class="stat">
-                <dt>DIST</dt>
-                <dd><span id="statDistance">0.00</span><span class="stat-unit">km</span></dd>
-              </div>
-              <div class="stat">
-                <dt>TIME</dt>
-                <dd><span id="statTime">00:00</span></dd>
-              </div>
-              <div class="stat">
-                <dt>AVG</dt>
-                <dd><span id="statAvg">0</span><span class="stat-unit">km/h</span></dd>
-              </div>
-              <div class="stat">
-                <dt>MAX</dt>
-                <dd><span id="statMax">0</span><span class="stat-unit">km/h</span></dd>
-              </div>
-            </dl>
-            <div class="controls">
-              <button class="icon-btn" id="resetBtn" type="button" aria-label="Reset trip" title="Reset trip" disabled>
+              <button class="nav-exit" id="navExitBtn" type="button" aria-label="End navigation" title="End navigation">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5L4 9.3" />
-                  <path d="M4 4.8v4.7h4.7" />
+                  <path d="M6 6l12 12M18 6 6 18" />
                 </svg>
               </button>
-              <button class="start-btn" id="startBtn" type="button" aria-label="Start tracking" aria-pressed="false">
-                <span class="start-icon" id="startIcon" aria-hidden="true"></span>
-                <span id="startLabel">START</span>
-              </button>
+            </div>
+
+            <div class="map-attribution">
+              © <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> ·
+              © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> ·
+              © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>
+              · Route <a href="https://project-osrm.org/" target="_blank" rel="noopener noreferrer">OSRM</a>
             </div>
           </section>
-        </aside>
+        </main>
       </div>
 
       <div class="toast" id="toast" role="status" aria-live="polite" hidden>
-        <span class="toast-mark" id="toastMark" aria-hidden="true"></span>
+        <span class="toast-mark" aria-hidden="true"></span>
         <span class="toast-text" id="toastText"></span>
         <button class="toast-action" id="toastDemo" type="button">TRY DEMO</button>
         <button class="toast-close" id="toastClose" type="button" aria-label="Dismiss message">×</button>

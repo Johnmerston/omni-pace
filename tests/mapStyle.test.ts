@@ -57,8 +57,19 @@ function paintOf(style: StyleSpecification, id: string): Record<string, unknown>
 }
 
 describe('applyOmniTheme', () => {
-  it('recolours the OpenFreeMap dark style into Crystal Night by default', () => {
+  it('recolours the OpenFreeMap dark style into Titan Blue by default', () => {
     const styled = applyOmniTheme(baseStyle());
+    expect((styled as unknown as { name: string }).name).toBe('Omni Titan Blue');
+    expect(paintOf(styled, 'background')['background-color']).toBe('#061127');
+    expect(paintOf(styled, 'water')['fill-color']).toBe('#0a2c5e');
+    expect(paintOf(styled, 'highway_minor')['line-color']).toBe('#234c7d');
+    expect(paintOf(styled, 'highway_major_inner')['line-color']).toBe('#4a75b0');
+    expect(paintOf(styled, 'highway_motorway_inner')['line-color']).toBe('#9dc9ff');
+    expect(paintOf(styled, 'place_city')['text-color']).toBe('#e1edff');
+  });
+
+  it('builds a deep sapphire palette for Crystal Night', () => {
+    const styled = applyOmniTheme(baseStyle(), 'crystal');
     expect((styled as unknown as { name: string }).name).toBe('Omni Crystal Night');
     expect(paintOf(styled, 'background')['background-color']).toBe('#040b18');
     expect(paintOf(styled, 'water')['fill-color']).toBe('#082341');
@@ -66,6 +77,11 @@ describe('applyOmniTheme', () => {
     expect(paintOf(styled, 'highway_major_inner')['line-color']).toBe('#3c6ea3');
     expect(paintOf(styled, 'highway_motorway_inner')['line-color']).toBe('#6fcbff');
     expect(paintOf(styled, 'place_city')['text-color']).toBe('#d6e7fa');
+  });
+
+  it('falls back to Titan Blue for an unknown theme name', () => {
+    const styled = applyOmniTheme(baseStyle(), 'nope' as never);
+    expect((styled as unknown as { name: string }).name).toBe('Omni Titan Blue');
   });
 
   it('builds a warm dusk palette for Adventure Clay', () => {
@@ -100,7 +116,7 @@ describe('applyOmniTheme', () => {
     const styled = applyOmniTheme(baseStyle());
     const wood = paintOf(styled, 'landcover_wood');
     expect(wood['fill-pattern']).toBeUndefined();
-    expect(wood['fill-color']).toBe('#0a2035');
+    expect(wood['fill-color']).toBe('#0a2440');
     expect(wood['fill-opacity']).toBeDefined();
   });
 

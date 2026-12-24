@@ -7,7 +7,7 @@ export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
 export const DEFAULT_MAP_CENTER: [number, number] = [77.5946, 12.9716];
 export const DEFAULT_MAP_ZOOM = 12.6;
 
-export type ThemeName = 'crystal' | 'clay' | 'cream';
+export type ThemeName = 'titan' | 'crystal' | 'clay' | 'cream';
 
 interface MapPalette {
   name: string;
@@ -59,6 +59,54 @@ interface MapPalette {
 const WOOD_OPACITY = ['interpolate', ['exponential', 0.3], ['zoom'], 8, 0, 10, 0.9, 13, 0.5];
 
 const PALETTES: Record<ThemeName, MapPalette> = {
+  /** Default: polished cobalt night, steel-blue streets, ice-white labels. */
+  titan: {
+    name: 'Omni Titan Blue',
+    background: '#061127',
+    water: '#0a2c5e',
+    iceShelf: '#071a33',
+    glacier: '#0a1f3b',
+    residential: '#081930',
+    wood: '#0a2440',
+    park: '#0b2846',
+    waterway: '#16548f',
+    waterLabel: '#8fc6ff',
+    waterHalo: '#04101f',
+    building: '#0b1d38',
+    buildingOutline: '#1b3d68',
+    airportArea: '#07152a',
+    taxiway: '#1a3b63',
+    runwayCasing: '#071326',
+    runway: '#2a4f7d',
+    pierArea: '#07152a',
+    pier: '#1b3a60',
+    path: '#204773',
+    minorRoad: '#234c7d',
+    minorOpacity: 0.92,
+    majorCasing: '#030b17',
+    majorInner: '#4a75b0',
+    majorSubtle: '#1b3a61',
+    motorwayCasing: '#0b1c38',
+    motorwayInner: '#9dc9ff',
+    motorwaySubtle: '#2a4c7b',
+    rail: '#22446e',
+    railDash: '#08172c',
+    roadLabel: '#e4efff',
+    roadHalo: '#04101f',
+    motorwayLabel: '#cfe6ff',
+    motorwayHalo: '#07162b',
+    boundaryState: '#2c5788',
+    boundaryCountry: '#3d6ea6',
+    placeOther: '#86a3c8',
+    placeSuburb: '#a7c2e6',
+    placeVillage: '#bbd4f2',
+    placeTown: '#bbd4f2',
+    placeCity: '#e1edff',
+    placeCityLarge: '#f7fbff',
+    placeState: '#b4cfee',
+    placeCountry: '#b4cfee',
+  },
+
   /** Deep sapphire glass, icy highways and pale blue labels. */
   crystal: {
     name: 'Omni Crystal Night',
@@ -212,15 +260,15 @@ type MutableLayer = {
 };
 
 /**
- * Re-colour the OpenFreeMap dark style for one of the three cockpit themes.
+ * Re-colour the OpenFreeMap dark style for one of the four cockpit themes.
  * Layer ids follow the OpenMapTiles schema used by OpenFreeMap; unknown ids
  * are skipped, so small upstream style changes won't break the map.
  */
 export function applyOmniTheme(
   input: StyleSpecification,
-  theme: ThemeName = 'crystal',
+  theme: ThemeName = 'titan',
 ): StyleSpecification {
-  const palette = PALETTES[theme] ?? PALETTES.crystal;
+  const palette = PALETTES[theme] ?? PALETTES.titan;
   const style = structuredClone(input) as unknown as {
     name?: string;
     metadata?: Record<string, unknown>;

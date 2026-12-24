@@ -1,7 +1,13 @@
-import type { Map as MlMap, Marker as MlMarker, StyleSpecification } from 'maplibre-gl';
-// MapLibre v6 loads its worker from a sibling file at runtime. Let Vite emit
-// that worker as a hashed asset and hand MapLibre its resolved URL so it works
-// on GitHub Pages subpaths, in dev, and in the precached PWA shell.
+import type { Feature, LineString } from 'geojson';
+import type {
+  GeoJSONSource,
+  Map as MlMap,
+  Marker as MlMarker,
+  StyleSpecification,
+} from 'maplibre-gl';
+// MapLibre v6 loads its worker from a sibling file at runtime. Vite emits the
+// worker as a hashed asset; we hand MapLibre that resolved URL so it works on
+// GitHub Pages subpaths, in dev and in the precached PWA shell.
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import {
   applyOmniTheme,
@@ -10,33 +16,37 @@ import {
   MAP_STYLE_URL,
   type ThemeName,
 } from './lib/mapStyle';
-import type { Signal } from './lib/tracker';
+import type { NavigationRoute, PlaceResult } from './lib/navigation';
 
 export type MapMode = 'loading' | 'ready' | 'fallback';
+export type MapSignal = 'idle' | 'acquiring' | 'good' | 'stale' | 'lost' | 'error';
 
 export interface MapPosition {
   lat: number | null;
   lon: number | null;
   heading: number | null;
   speedKmh: number;
-  signal: Signal | 'error';
+  signal: MapSignal;
 }
 
 export interface LiveMapOptions {
   container: HTMLElement;
-  northDial: HTMLElement;
   recenterButton: HTMLButtonElement;
   onModeChange: (mode: MapMode) => void;
   onFollowChange: (following: boolean) => void;
 }
 
-const FOLLOW_ZOOM = 16.1;
-const HEADING_MIN_SPEED_KMH = 5;
-const CAMERA_THROTTLE_MS = 650;
-const CAMERA_EASE_MS = 750;
-const INITIAL_FLY_MS = 1100;
+const FOLLOW_ZOOM = 16.15;
+const NAV_ZOOM = 16.45;
+const CAMERA_THROTTLE_MS = 600;
+const CAMERA_EASE_MS = 700;
+const INITIAL_FLY_MS = 1050;
 const STYLE_TIMEOUT_MS = 9000;
 const LOAD_TIMEOUT_MS = 15000;
+
+const ROUTE_SOURCE = 'omni-route';
+const ROUTE_CASING = 'omni-route-casing';
+const ROUTE_LINE = 'omni-route-line';
 
 const EMPTY_POSITION: MapPosition = {
   lat: null,
@@ -48,17 +58,33 @@ const EMPTY_POSITION: MapPosition = {
 
 function themeFromDom(): ThemeName {
   const value = document.documentElement.dataset.theme;
-  return value === 'clay' || value === 'cream' || value === 'crystal' ? value : 'crystal';
+  return value === 'crystal' || value === 'clay' || value === 'cream' || value === 'titan'
+    ? value
+    : 'titan';
+}
+
+function cssColor(name: string, fallback: string): string {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return value || fallback;
+}
+
+function routeFeature(route: NavigationRoute): Feature<LineString> {
+  return {
+    type: 'Feature',
+    properties: {},
+    geometry: { type: 'LineString', coordinates: route.coordinates },
+  };
 }
 
 /**
  * Live vector map for the right-hand panel.
  *
- * - OpenFreeMap dark vector style, re-coloured to the Omni Pace palette.
- * - Maplibre is loaded lazily so the instrument paints before the map bundle.
- * - The map follows the vehicle (heading-up above 5 km/h). Dragging pauses the
- *   follow; the RECENTER button resumes it.
- * - If the style/tiles cannot load, the old radar placeholder remains visible.
+ * - OpenFreeMap dark vector style, recoloured for each of the four themes.
+ * - North-up, no rotation. Follows the vehicle; dragging pauses follow and
+ *   reveals the recenter button.
+ * - Supports a navigation route: route casing/line layers and a destination
+ *   pin. Route layers are restored automatically after a theme swap.
+ * - Offline / failed style falls back to the built-in radar placeholder.
  */
 export class LiveMap {
   private readonly options: LiveMapOptions;
@@ -67,12 +93,13 @@ export class LiveMap {
   private mod: typeof import('maplibre-gl') | null = null;
   private map: MlMap | null = null;
   private marker: MlMarker | null = null;
+  private destMarker: MlMarker | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private loadTimer: number | null = null;
   private baseStyle: StyleSpecification | null = null;
+
   private theme: ThemeName = themeFromDom();
   private appliedTheme: ThemeName | null = null;
-
   private mode: MapMode = 'loading';
   private ready = false;
   private destroyed = false;
@@ -81,12 +108,13 @@ export class LiveMap {
   private lastKey = '';
   private hadPosition = false;
   private needsInitialView = true;
+  private markerHeading = 0;
 
   private follow = true;
-  private targetBearing = 0;
-  private markerHeading = 0;
   private lastCameraAt = -Infinity;
   private followUntil = 0;
+
+  private route: NavigationRoute | null = null;
 
   constructor(options: LiveMapOptions) {
     this.options = options;
@@ -95,8 +123,8 @@ export class LiveMap {
     void this.boot();
   }
 
-  /** Feed the latest tracker state. Cheap to call every animation frame. */
-  update(next: MapPosition): void {
+  /** Feed the latest GPS state. Cheap to call every frame. */
+  updatePosition(next: MapPosition): void {
     this.latest = next;
 
     const hasPosition = next.lat !== null && next.lon !== null;
@@ -106,22 +134,61 @@ export class LiveMap {
       Math.round(next.speedKmh),
       next.signal,
     ].join('|');
-
     if (key === this.lastKey) return;
     this.lastKey = key;
 
-    if (this.ready && !this.destroyed) this.applyState();
+    if (this.ready && !this.destroyed) this.applyPosition();
   }
 
-  /** Return to the neutral city view and hide the vehicle (trip reset while idle). */
+  /** Draw a route and show its destination pin. Camera starts following. */
+  showRoute(route: NavigationRoute): void {
+    this.route = route;
+    this.setFollow(true);
+    this.needsInitialView = false;
+
+    const map = this.map;
+    if (!map || !this.ready) return;
+
+    this.ensureDestinationMarker(route.destination);
+    this.ensureNavLayers();
+
+    const { lat, lon } = this.latest;
+    if (lat !== null && lon !== null) {
+      const duration = this.reduceMotion ? 0 : CAMERA_EASE_MS;
+      const zoom = Math.max(map.getZoom(), NAV_ZOOM);
+      map.easeTo({ center: [lon, lat], zoom, duration, essential: true });
+      this.lastCameraAt = performance.now();
+      this.followUntil = this.lastCameraAt + duration;
+    } else {
+      this.fitRoute();
+    }
+  }
+
+  /** Remove route line and destination pin. */
+  clearRoute(): void {
+    this.route = null;
+    this.destMarker?.remove();
+    this.destMarker = null;
+    const map = this.map;
+    if (map) {
+      try {
+        if (map.getLayer(ROUTE_LINE)) map.removeLayer(ROUTE_LINE);
+        if (map.getLayer(ROUTE_CASING)) map.removeLayer(ROUTE_CASING);
+        if (map.getSource(ROUTE_SOURCE)) map.removeSource(ROUTE_SOURCE);
+      } catch {
+        // Style may be mid-swap; the next style load starts clean without a route.
+      }
+    }
+  }
+
+  /** Return to the neutral home map and drop any route (idle trip reset). */
   reset(): void {
+    this.clearRoute();
     this.latest = { ...EMPTY_POSITION };
     this.lastKey = '';
     this.hadPosition = false;
     this.needsInitialView = true;
-    this.targetBearing = 0;
     this.markerHeading = 0;
-
     this.marker?.remove();
     this.marker = null;
     this.setFollow(true);
@@ -140,23 +207,31 @@ export class LiveMap {
     }
   }
 
-  /** Switch the vector style palette in place (no camera reset). */
+  /** Switch the vector style palette in place. */
   setTheme(theme: ThemeName): void {
     this.theme = theme;
     if (!this.map || !this.ready || !this.baseStyle || this.appliedTheme === theme) return;
     this.appliedTheme = theme;
     this.map.setStyle(applyOmniTheme(this.baseStyle, theme), { diff: true });
+    // Route layers are not part of the base style; the styledata handler puts
+    // them back once the diff has been applied.
+    this.styleRouteLayers();
   }
 
-  /** Remove map resources (used on page teardown / tests). */
   destroy(): void {
     this.destroyed = true;
     if (this.loadTimer !== null) window.clearTimeout(this.loadTimer);
     this.resizeObserver?.disconnect();
     this.marker?.remove();
+    this.destMarker?.remove();
     this.map?.remove();
     this.map = null;
     this.marker = null;
+    this.destMarker = null;
+  }
+
+  getMode(): MapMode {
+    return this.mode;
   }
 
   /* ---------------------------------------------------------------------- */
@@ -172,14 +247,13 @@ export class LiveMap {
       if (this.destroyed) return;
 
       this.mod = mod;
-      mod.setWorkerUrl(maplibreWorkerUrl);
       this.baseStyle = baseStyle;
       this.appliedTheme = this.theme;
-      const style = applyOmniTheme(baseStyle, this.theme);
+      mod.setWorkerUrl(maplibreWorkerUrl);
 
       const map = new mod.Map({
         container: this.options.container,
-        style,
+        style: applyOmniTheme(baseStyle, this.theme),
         center: DEFAULT_MAP_CENTER,
         zoom: DEFAULT_MAP_ZOOM,
         bearing: 0,
@@ -214,14 +288,25 @@ export class LiveMap {
           map.setStyle(applyOmniTheme(this.baseStyle, this.theme), { diff: true });
         }
         this.setMode('ready');
-        // Re-apply whatever arrived while the map was booting.
         this.lastKey = '';
-        this.applyState();
+        this.applyPosition();
+        if (this.route) {
+          this.ensureDestinationMarker(this.route.destination);
+          this.ensureNavLayers();
+        }
       });
 
-      map.on('rotate', () => this.syncRotation());
+      // Re-add route layers if a theme diff removed them.
+      map.on('styledata', () => {
+        if (!this.route || !this.ready || this.destroyed) return;
+        window.setTimeout(() => {
+          if (!this.route || !this.map || !this.ready || this.destroyed) return;
+          if (!this.map.getSource(ROUTE_SOURCE)) this.ensureNavLayers();
+          else this.styleRouteLayers();
+        }, 0);
+      });
 
-      // Only user drags pause the follow camera. Zooming keeps following.
+      // Only user drags pause follow. Zooming keeps following.
       map.on('dragstart', (event) => {
         if ((event as { originalEvent?: unknown }).originalEvent) this.pauseFollow();
       });
@@ -278,7 +363,7 @@ export class LiveMap {
     if (!map || !this.ready) return;
 
     this.needsInitialView = false;
-    const { lat, lon, heading, speedKmh } = this.latest;
+    const { lat, lon } = this.latest;
     const duration = this.reduceMotion ? 0 : 650;
 
     if (lat === null || lon === null) {
@@ -290,13 +375,13 @@ export class LiveMap {
         essential: true,
       });
     } else {
-      if (heading !== null && speedKmh >= HEADING_MIN_SPEED_KMH) this.targetBearing = heading;
       const zoom = map.getZoom();
-      const zoomTarget = zoom < 13.5 || zoom > 18.5 ? FOLLOW_ZOOM : zoom;
+      const targetZoom =
+        zoom < 13.5 || zoom > 18.5 ? Math.max(FOLLOW_ZOOM, this.route ? NAV_ZOOM : FOLLOW_ZOOM) : zoom;
       map.easeTo({
         center: [lon, lat],
-        zoom: zoomTarget,
-        bearing: this.targetBearing,
+        zoom: targetZoom,
+        bearing: 0,
         duration,
         essential: true,
       });
@@ -306,19 +391,16 @@ export class LiveMap {
     this.followUntil = this.lastCameraAt + duration;
   }
 
-  private applyState(): void {
+  private applyPosition(): void {
     const map = this.map;
     if (!map) return;
 
-    const { lat, lon, heading, speedKmh, signal } = this.latest;
+    const { lat, lon, heading, signal } = this.latest;
     const hasPosition = lat !== null && lon !== null;
 
     if (!hasPosition) {
       if (this.hadPosition) {
-        // A new trip just started: get ready to fly to the next fix.
         this.needsInitialView = true;
-        this.targetBearing = 0;
-        this.markerHeading = 0;
         this.setFollow(true);
       }
       this.hadPosition = false;
@@ -330,36 +412,28 @@ export class LiveMap {
     if (!this.hadPosition) {
       this.hadPosition = true;
       this.needsInitialView = true;
-      this.targetBearing = heading ?? 0;
-      this.markerHeading = heading ?? 0;
       this.setFollow(true);
     }
 
     this.ensureMarker();
     this.marker?.setLngLat([lon, lat]);
-
     if (heading !== null) this.markerHeading = heading;
-    this.syncRotation();
+    this.marker?.setRotation(this.markerHeading);
 
-    const movingEnough = speedKmh >= HEADING_MIN_SPEED_KMH;
-    if (heading !== null && movingEnough) this.targetBearing = heading;
-
-    // Camera only chases fresh fixes. Marker/heading still update on stale reads.
     if (signal !== 'good') return;
 
     const now = performance.now();
     if (!this.follow || now < this.followUntil) return;
 
     const center: [number, number] = [lon, lat];
-    const bearing = this.targetBearing;
 
     if (this.needsInitialView) {
       this.needsInitialView = false;
       const duration = this.reduceMotion ? 0 : INITIAL_FLY_MS;
       map.flyTo({
         center,
-        zoom: Math.max(map.getZoom(), FOLLOW_ZOOM),
-        bearing,
+        zoom: Math.max(map.getZoom(), this.route ? NAV_ZOOM : FOLLOW_ZOOM),
+        bearing: 0,
         duration,
         essential: true,
         curve: 1.25,
@@ -372,12 +446,7 @@ export class LiveMap {
     if (now - this.lastCameraAt < CAMERA_THROTTLE_MS) return;
 
     const duration = this.reduceMotion ? 0 : CAMERA_EASE_MS;
-    map.easeTo({
-      center,
-      bearing,
-      duration,
-      essential: true,
-    });
+    map.easeTo({ center, bearing: 0, duration, essential: true });
     this.lastCameraAt = now;
     this.followUntil = now + duration;
   }
@@ -405,17 +474,125 @@ export class LiveMap {
       rotationAlignment: 'viewport',
     })
       .setLngLat([lon, lat])
+      .setRotation(this.markerHeading)
       .addTo(this.map);
-
-    this.syncRotation();
   }
 
-  /** Keep the vehicle arrow and compass needle aligned as the camera rotates. */
-  private syncRotation(): void {
+  private ensureDestinationMarker(destination: PlaceResult): void {
+    if (!this.map || !this.mod) return;
+    if (!this.destMarker) {
+      const element = document.createElement('div');
+      element.className = 'dest-marker';
+      element.setAttribute('aria-hidden', 'true');
+      element.innerHTML = `
+        <span class="dest-marker-pin">
+          <svg viewBox="0 0 24 32" focusable="false">
+            <path d="M12 1.5C6.2 1.5 1.8 5.9 1.8 11.6c0 7.2 10.2 18.9 10.2 18.9s10.2-11.7 10.2-18.9C22.2 5.9 17.8 1.5 12 1.5Z" />
+            <circle cx="12" cy="11.6" r="4.1" />
+          </svg>
+        </span>
+      `;
+      this.destMarker = new this.mod.Marker({ element, anchor: 'bottom' }).setLngLat([
+        destination.lon,
+        destination.lat,
+      ]);
+    }
+    this.destMarker.setLngLat([destination.lon, destination.lat]).addTo(this.map);
+  }
+
+  private ensureNavLayers(): void {
+    const map = this.map;
+    const route = this.route;
+    if (!map || !route || !map.isStyleLoaded()) return;
+
+    try {
+      let source = map.getSource(ROUTE_SOURCE) as GeoJSONSource | undefined;
+      if (!source) {
+        map.addSource(ROUTE_SOURCE, { type: 'geojson', data: routeFeature(route) });
+        source = map.getSource(ROUTE_SOURCE) as GeoJSONSource | undefined;
+        if (!map.getLayer(ROUTE_CASING)) {
+          map.addLayer({
+            id: ROUTE_CASING,
+            type: 'line',
+            source: ROUTE_SOURCE,
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: {
+              'line-color': cssColor('--route-casing', '#061127'),
+              'line-width': 11,
+              'line-opacity': 0.82,
+            },
+          });
+        }
+        if (!map.getLayer(ROUTE_LINE)) {
+          map.addLayer({
+            id: ROUTE_LINE,
+            type: 'line',
+            source: ROUTE_SOURCE,
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: {
+              'line-color': cssColor('--route-line', '#8df4ff'),
+              'line-width': 5.5,
+              'line-opacity': 1,
+            },
+          });
+        }
+      } else {
+        source.setData(routeFeature(route));
+        this.styleRouteLayers();
+      }
+    } catch {
+      // Style may still be transitioning; next styledata retries.
+    }
+  }
+
+  private styleRouteLayers(): void {
     const map = this.map;
     if (!map) return;
-    const bearing = map.getBearing();
-    this.options.northDial.style.transform = `rotate(${(-bearing).toFixed(2)}deg)`;
-    this.marker?.setRotation(this.markerHeading - bearing);
+    try {
+      if (map.getLayer(ROUTE_CASING)) {
+        map.setPaintProperty(ROUTE_CASING, 'line-color', cssColor('--route-casing', '#061127'));
+      }
+      if (map.getLayer(ROUTE_LINE)) {
+        map.setPaintProperty(ROUTE_LINE, 'line-color', cssColor('--route-line', '#8df4ff'));
+      }
+    } catch {
+      // Ignore transient style errors.
+    }
+    if (this.route && !map.getSource(ROUTE_SOURCE) && map.isStyleLoaded()) {
+      window.setTimeout(() => {
+        if (this.route && this.map) this.ensureNavLayers();
+      }, 0);
+    }
+  }
+
+  private fitRoute(): void {
+    const map = this.map;
+    const route = this.route;
+    if (!map || !route || route.coordinates.length < 2) return;
+
+    let minLon = Infinity;
+    let maxLon = -Infinity;
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+    for (const [lon, lat] of route.coordinates) {
+      if (lon < minLon) minLon = lon;
+      if (lon > maxLon) maxLon = lon;
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+    }
+
+    map.fitBounds(
+      [
+        [minLon, minLat],
+        [maxLon, maxLat],
+      ],
+      {
+        padding: { top: 58, bottom: 44, left: 54, right: 44 },
+        duration: this.reduceMotion ? 0 : 650,
+        maxZoom: NAV_ZOOM,
+      },
+    );
+    this.lastCameraAt = performance.now();
+    this.followUntil = this.lastCameraAt + (this.reduceMotion ? 0 : 650);
   }
 }
